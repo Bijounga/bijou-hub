@@ -17,6 +17,7 @@ public partial class MainActivity : Activity
 {
     private const string OpenKey = "open";
     private const string TabKey = "tab";
+    private const string ScopeKey = "scope";
 
     private string _tab = "Videos";
     private readonly List<Button> _tabs = new();
@@ -34,9 +35,10 @@ public partial class MainActivity : Activity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        _data = new PhoneData();
+        _data = PhoneData.Shared;
         _openId = savedInstanceState?.GetString(OpenKey);
         _tab = savedInstanceState?.GetString(TabKey) ?? "Videos";
+        _scope = savedInstanceState?.GetString(ScopeKey) ?? "*";
 
         var root = Ui.Column(this);
         root.SetBackgroundColor(Ui.Back);
@@ -65,6 +67,8 @@ public partial class MainActivity : Activity
             _tabs.Add(button);
             bar.AddView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { LeftMargin = Ui.Dp(this, 3), RightMargin = Ui.Dp(this, 3) });
         }
+        _undo = UndoBar();
+        root.AddView(_undo, root.IndexOfChild(_scroll) + 1, Ui.Wide(this, bottom: 8));
         root.AddView(bar, Ui.Wide(this));
 
         SetContentView(root);
@@ -74,11 +78,33 @@ public partial class MainActivity : Activity
     protected override async void OnResume()
     {
         base.OnResume();
+        ShowUndo(); // still there after turning the phone
         await Sync(ask: false);
-        _release = await Updater.CheckAsync(this);
-        if (_release == null) return;
-        _update.Text = $"Update to {_release.Version}";
-        _update.Visibility = ViewStates.Visible;
+        await CheckForUpdate(told: false);
+    }
+
+    // `told`: the user tapped the check icon, so they get an answer either way.
+    private async Task CheckForUpdate(bool told)
+    {
+        if (told) Toast.MakeText(this, "Checking for updates…", ToastLength.Short)!.Show();
+        try
+        {
+            _release = await Updater.CheckAsync(this);
+        }
+        catch (Exception e)
+        {
+            Android.Util.Log.Warn("BijouHub", e.ToString());
+            if (told) Toast.MakeText(this, "Couldn't check. Are you online?", ToastLength.Long)!.Show();
+            return;
+        }
+        if (_release != null)
+        {
+            _update.Text = $"Update to {_release.Version}";
+            _update.Visibility = ViewStates.Visible;
+        }
+        if (told)
+            Toast.MakeText(this, _release == null ? $"You're up to date (v{Updater.Current(this)})" : $"{_release.Version} is ready: tap Update at the top",
+                ToastLength.Long)!.Show();
     }
 
     // Asked only when the button is tapped; otherwise it syncs quietly if Google already said yes.
@@ -155,13 +181,22 @@ public partial class MainActivity : Activity
     protected override void OnPause()
     {
         SavePad();
+        // Leaving the app settles a delete; turning the phone doesn't, so Undo survives that.
+        if (!IsChangingConfigurations) CommitDelete();
         base.OnPause();
+    }
+
+    protected override void OnDestroy()
+    {
+        _undo.RemoveCallbacks(CommitDelete);
+        base.OnDestroy();
     }
 
     protected override void OnSaveInstanceState(Bundle outState)
     {
         outState.PutString(OpenKey, _openId);
         outState.PutString(TabKey, _tab);
+        outState.PutString(ScopeKey, _scope);
         base.OnSaveInstanceState(outState);
     }
 

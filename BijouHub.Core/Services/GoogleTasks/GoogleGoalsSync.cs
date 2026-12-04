@@ -174,7 +174,7 @@ public sealed partial class GoogleGoalsSync
         return created.Id;
     }
 
-    private static string TitleOf(DailyGoal goal) => (goal.Starred ? StarMark : "") + goal.Text;
+    public static string TitleOf(DailyGoal goal) => (goal.Starred ? StarMark : "") + goal.Text;
 
     private static string Normalize(string? name) =>
         string.Join(' ', (name ?? "").Trim().ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

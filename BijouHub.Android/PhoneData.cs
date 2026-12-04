@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using BijouHub.Models;
 using BijouHub.Services;
@@ -5,11 +6,16 @@ using BijouHub.Services.GoogleTasks;
 
 namespace BijouHub.Droid;
 
-// A task added or ticked on the phone, waiting to reach Google Tasks.
+// A task added, ticked, starred or deleted on the phone, waiting to reach Google Tasks.
 public class TaskChange
 {
     public DailyGoal Task { get; set; } = new();
     public bool IsNew { get; set; }
+    public bool Delete { get; set; }
+    public bool Retitle { get; set; }
+
+    // Goes up with every change, so one made while this was on its way isn't forgotten.
+    public int Version { get; set; }
 }
 
 // What the phone knows: the last copy read from Drive and Google Tasks, and what has been done here
@@ -18,7 +24,13 @@ public class TaskChange
 // being open.
 public class PhoneData
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+    internal static HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+
+    private static PhoneData? _shared;
+
+    // One for the whole app. Turning the phone makes a new screen while the old one may still be
+    // syncing; with a copy each, both would send the same new task, and Google would get it twice.
+    public static PhoneData Shared => _shared ??= new PhoneData();
 
     private readonly string _cacheFile = Path.Combine(DataPaths.LocalDir, "cache.json");
 
@@ -45,7 +57,7 @@ public class PhoneData
     public DateTime? Synced => _cache.Synced;
     public int Waiting => _cache.Outbox.Count + _cache.TaskOutbox.Count;
 
-    public PhoneData()
+    internal PhoneData()
     {
         try
         {
@@ -78,9 +90,8 @@ public class PhoneData
         Tasks = _cache.Tasks.ToList();
         foreach (var change in _cache.TaskOutbox)
         {
-            var at = Tasks.FindIndex(t => t.StableKey == change.Task.StableKey);
-            if (at >= 0) Tasks[at] = change.Task;
-            else Tasks.Add(change.Task);
+            if (change.Delete) Tasks.RemoveAll(t => t.StableKey == change.Task.StableKey);
+            else Put(Tasks, change.Task);
         }
         // Starred above the rest, as on the computers.
         Tasks = TaskOrder.Sort(Tasks, t => t.StableKey, order).OrderBy(t => t.Starred ? 0 : 1).ToList();
@@ -115,12 +126,76 @@ public class PhoneData
     public void TickTask(DailyGoal task, bool done)
     {
         task.Done = done;
-        // Not on Google yet: the waiting "add" carries the tick with it.
-        var waiting = _cache.TaskOutbox.FirstOrDefault(c => c.Task.StableKey == task.StableKey);
-        if (waiting != null) waiting.Task = task;
-        else _cache.TaskOutbox.Add(new TaskChange { Task = task });
+        Edit(task, _ => { });
+    }
+
+    public void StarTask(DailyGoal task, bool starred)
+    {
+        task.Starred = starred;
+        Edit(task, change => change.Retitle = true); // the star is part of the title on Google
+    }
+
+    public void DeleteTask(DailyGoal task) => Edit(task, change => change.Delete = true);
+
+    // One waiting change per task: a later edit joins it (an unsent "add" carries a tick or a star).
+    private void Edit(DailyGoal task, Action<TaskChange> edit)
+    {
+        var change = _cache.TaskOutbox.FirstOrDefault(c => c.Task.StableKey == task.StableKey);
+        if (change == null) _cache.TaskOutbox.Add(change = new TaskChange());
+        change.Task = task;
+        edit(change);
+        change.Version++;
         Save();
         Rebuild();
+    }
+
+    private static void Put(List<DailyGoal> tasks, DailyGoal task)
+    {
+        var at = tasks.FindIndex(t => t.StableKey == task.StableKey);
+        if (at >= 0) tasks[at] = task;
+        else tasks.Add(task);
+    }
+
+    private async Task SendTaskAsync(GoogleTasksClient client, GoogleGoalsSync google, TaskChange change)
+    {
+        var task = change.Task;
+        var version = change.Version;
+        try
+        {
+            if (change.Delete)
+            {
+                if (task.TaskId != null && task.ListId != null) await client.DeleteTaskAsync(task.ListId, task.TaskId);
+            }
+            else if (change.IsNew && task.TaskId == null)
+            {
+                await google.CreateAsync(task);
+                change.IsNew = false;
+                Rename(task.Id, task.TaskId!);
+            }
+            else if (task.TaskId != null && task.ListId != null)
+            {
+                await client.UpdateTaskAsync(task.ListId, task.TaskId,
+                    title: change.Retitle ? GoogleGoalsSync.TitleOf(task) : null, completed: task.Done);
+            }
+        }
+        // Deleted on another device meanwhile: nothing left to change, and it mustn't hold up the rest.
+        catch (GoogleTasksException e) when (e.Status is HttpStatusCode.NotFound or HttpStatusCode.Gone && !change.IsNew)
+        {
+            _cache.Tasks.RemoveAll(t => t.StableKey == task.StableKey);
+            _cache.TaskOutbox.Remove(change);
+            Save();
+            return;
+        }
+
+        if (change.Version == version)
+        {
+            _cache.TaskOutbox.Remove(change);
+            // Kept in what the phone knows, so it doesn't blink out if the read that follows fails
+            // (and gets typed in a second time).
+            if (change.Delete) _cache.Tasks.RemoveAll(t => t.StableKey == task.StableKey);
+            else Put(_cache.Tasks, task);
+        }
+        Save();
     }
 
     private async Task SendAsync(Drive drive, PhoneChange change)
@@ -159,20 +234,7 @@ public class PhoneData
             var client = new GoogleTasksClient(Http, _ => Task.FromResult(token), () => { });
             var google = new GoogleGoalsSync(client);
             foreach (var change in _cache.TaskOutbox.ToList())
-            {
-                var task = change.Task;
-                var done = task.Done;
-                if (change.IsNew && task.TaskId == null)
-                {
-                    await google.CreateAsync(task);
-                    Rename(task.Id, task.TaskId!);
-                }
-                else if (task.TaskId != null && task.ListId != null) await client.UpdateTaskAsync(task.ListId, task.TaskId, completed: done);
-                // Ticked again while it was on its way: it stays waiting, as a tick.
-                if (task.Done == done) _cache.TaskOutbox.Remove(change);
-                else change.IsNew = false;
-                Save();
-            }
+                await SendTaskAsync(client, google, change);
 
             foreach (var change in _cache.Outbox.Where(c => c.Kind == PhoneChange.Order).ToList())
                 await SendAsync(drive, change);

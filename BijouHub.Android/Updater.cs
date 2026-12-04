@@ -27,10 +27,9 @@ public static class Updater
         Version.TryParse(context.PackageManager!.GetPackageInfo(context.PackageName!, (PackageInfoFlags)0)!.VersionName, out var v)
             ? v : new Version(0, 0, 0);
 
-    // The newest release above this one, or null (also when offline).
+    // The newest release above this one, or null. Throws when it can't ask (offline).
     public static async Task<Release?> CheckAsync(Context context)
     {
-        try
         {
             using var doc = JsonDocument.Parse(await Http.GetStringAsync(ReleasesUrl));
             Release? best = null;
@@ -45,10 +44,6 @@ public static class Updater
                         best = new Release(version, asset.GetProperty("browser_download_url").GetString()!);
             }
             return best;
-        }
-        catch
-        {
-            return null;
         }
     }
 

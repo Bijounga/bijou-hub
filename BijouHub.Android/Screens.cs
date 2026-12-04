@@ -16,8 +16,8 @@ public partial class MainActivity
 
     private string _scope = "*";
 
-    // What's half typed in each box, so a redraw (a sync finishing) never loses it.
-    private readonly Dictionary<string, string> _drafts = new();
+    // What's half typed in each box, so a redraw (a sync finishing) or turning the phone never loses it.
+    private static readonly Dictionary<string, string> _drafts = new();
     private string? _typingIn;
 
     // ---------- Videos ----------
@@ -79,7 +79,7 @@ public partial class MainActivity
             Change(new PhoneChange { Kind = PhoneChange.NewGoal, ProjectId = project.Id, Text = text }));
 
         _content.AddView(Ui.Label(this, "TASKS"));
-        foreach (var task in OpenTasks().Where(t => t.ProjectId == project.Id)) _content.AddView(TaskRow(task, showProject: false));
+        foreach (var task in OpenTasks().Where(t => t.ProjectId == project.Id)) _content.AddView(Swipeable(task, showProject: false));
         AddBox("task:" + project.Id, "Add a task for this video", text =>
             NewTask(new DailyGoal { Text = text, Group = GoogleGoalsSync.EditingGroup, ProjectId = project.Id, ProjectName = project.Name }));
 
@@ -120,7 +120,7 @@ public partial class MainActivity
     private IEnumerable<DailyGoal> OpenTasks()
     {
         var today = DailyPlanStore.Key(DateTime.Today);
-        return _data.Tasks.Where(t => !t.Done && !t.IsPlannedAfter(today));
+        return _data.Tasks.Where(t => !t.Done && !t.IsPlannedAfter(today) && t.StableKey != _deleting?.StableKey);
     }
 
     private void ShowTasks()
@@ -159,7 +159,7 @@ public partial class MainActivity
         ShowCompletedToday();
     }
 
-    private bool _showCompleted;
+    private static bool _showCompleted;
 
     // What was ticked off today, folded away. Unticking brings a task back.
     private void ShowCompletedToday()
@@ -190,12 +190,84 @@ public partial class MainActivity
 
     private bool _dragging;
 
+    // Slide a task left to delete it, right to star it (or unstar it).
+    private View Swipeable(DailyGoal task, bool showProject) =>
+        new SwipeRow(this, TaskRow(task, showProject), task.Starred ? "☆  Unstar" : "★  Star",
+            held => _dragging = held,
+            left: () => AskDelete(task),
+            right: () =>
+            {
+                _data.StarTask(task, !task.Starred);
+                Redraw();
+                _ = Sync(ask: false);
+            });
+
+    // ---------- Delete, with a few seconds to take it back ----------
+
+    private const int UndoMillis = 6000;
+
+    // Hidden but not yet deleted. Kept apart from the screen, which is rebuilt when the phone turns.
+    private static DailyGoal? _deleting;
+
+    private LinearLayout _undo = null!;
+    private TextView _undoText = null!;
+
+    private LinearLayout UndoBar()
+    {
+        var bar = Ui.CardBox(this);
+        bar.Orientation = Orientation.Horizontal;
+        bar.SetPadding(Ui.Dp(this, 16), Ui.Dp(this, 4), Ui.Dp(this, 4), Ui.Dp(this, 4));
+        bar.Visibility = ViewStates.Gone;
+
+        _undoText = Ui.Text(this, "", 15, Ui.Ink);
+        _undoText.SetSingleLine(true);
+        _undoText.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
+        bar.AddView(_undoText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { Gravity = GravityFlags.CenterVertical });
+
+        var undo = Ui.Button(this, "Undo", primary: true);
+        undo.SetMinHeight(Ui.Dp(this, 40));
+        undo.Click += (_, _) =>
+        {
+            _deleting = null;
+            ShowUndo();
+            Redraw();
+        };
+        bar.AddView(undo);
+        return bar;
+    }
+
+    private void AskDelete(DailyGoal task)
+    {
+        CommitDelete(); // one waiting at a time
+        _deleting = task;
+        ShowUndo();
+        Redraw();
+    }
+
+    private void ShowUndo()
+    {
+        _undo.RemoveCallbacks(CommitDelete);
+        _undo.Visibility = _deleting == null ? ViewStates.Gone : ViewStates.Visible;
+        if (_deleting == null) return;
+        _undoText.Text = "Deleted “" + _deleting.Text + "”";
+        _undo.PostDelayed(CommitDelete, UndoMillis);
+    }
+
+    private void CommitDelete()
+    {
+        if (_deleting is not { } task) return;
+        _deleting = null;
+        _data.DeleteTask(task);
+        ShowUndo();
+        _ = Sync(ask: false);
+    }
+
     // A task with a handle on the right: hold it and slide up or down to move the task.
     private View DragRow(LinearLayout list, DailyGoal task)
     {
         var row = new LinearLayout(this) { Orientation = Orientation.Horizontal, Tag = task.StableKey };
         row.SetBackgroundColor(Ui.Back); // so it covers the others while it's held
-        row.AddView(TaskRow(task, showProject: true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        row.AddView(Swipeable(task, showProject: true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
 
         var handle = Ui.Text(this, "≡", 24, Ui.Muted);
         handle.Gravity = GravityFlags.Center;
@@ -340,7 +412,23 @@ public partial class MainActivity
 
     // ---------- Pieces ----------
 
-    private void Title(string text) => _content.AddView(Ui.Text(this, text, 28, Ui.Ink, bold: true), Ui.Wide(this, bottom: 8));
+    // The tab's name, with the check-for-updates icon at the far end.
+    private void Title(string text)
+    {
+        var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        row.AddView(Ui.Text(this, text, 28, Ui.Ink, bold: true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+
+        var check = Ui.Text(this, "↻", 24, Ui.Muted);
+        check.Gravity = GravityFlags.Center;
+        check.ContentDescription = "Check for updates";
+        check.Click += async (_, _) =>
+        {
+            _ = Sync(ask: false);
+            await CheckForUpdate(told: true);
+        };
+        row.AddView(check, new LinearLayout.LayoutParams(Ui.Dp(this, 48), ViewGroup.LayoutParams.MatchParent));
+        _content.AddView(row, Ui.Wide(this, bottom: 8));
+    }
 
     private CheckBox Check(string text, bool done, Action<bool> changed)
     {

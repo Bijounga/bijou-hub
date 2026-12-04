@@ -13,7 +13,7 @@ public class Drive(string token, string folderName)
     private const string Files = "https://www.googleapis.com/drive/v3/files";
     private const string FolderType = "application/vnd.google-apps.folder";
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+    internal static HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
     private string? _folder;
     private string? _inbox;
