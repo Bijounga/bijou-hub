@@ -151,7 +151,7 @@ public partial class MainActivity
         Title("Tasks");
         var open = OpenTasks().ToList();
 
-        var chips = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        var chips = new LinearLayout(this) { Orientation = Orientation.Horizontal, BaselineAligned = false };
         foreach (var (scope, label) in TaskLists.Scopes)
         {
             var count = open.Count(t => scope == "*" || GoogleGoalsSync.GroupOf(t) == scope);
@@ -161,11 +161,16 @@ public partial class MainActivity
                 _scope = scope;
                 Redraw();
             };
-            chips.AddView(chip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { RightMargin = Ui.Dp(this, 6) });
+            // Longer names get more of the row; the text shrinks if it must.
+            chip.SetPadding(Ui.Dp(this, 3), 0, Ui.Dp(this, 3), 0);
+            chip.SetMaxLines(1);
+            chip.SetAutoSizeTextTypeUniformWithConfiguration(9, Look.Now.Nerv ? 15 : 14, 1, (int)Android.Util.ComplexUnitType.Sp);
+            chips.AddView(chip, new LinearLayout.LayoutParams(0, Ui.Dp(this, 42), label.Length + 5)
+            {
+                LeftMargin = scope == "*" ? 0 : Ui.Dp(this, 6)
+            });
         }
-        var scroller = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
-        scroller.AddView(chips);
-        _content.AddView(scroller, Ui.Wide(this, bottom: 12));
+        _content.AddView(chips, Ui.Wide(this, bottom: 12));
 
         var group = _scope == "*" ? GoogleGoalsSync.EditingGroup : _scope;
         AddBox("task:" + _scope, "Add a task", text => NewTask(new DailyGoal { Text = text, Group = group }));
@@ -489,7 +494,9 @@ public partial class MainActivity
         };
         foreach (var icon in new[] { theme, check })
             row.AddView(icon, new LinearLayout.LayoutParams(Ui.Dp(this, 48), Ui.Dp(this, 48)));
-        _content.AddView(row, Ui.Wide(this, bottom: 10));
+        var wide = Ui.Wide(this, bottom: 10);
+        wide.RightMargin = Ui.Dp(this, -12);
+        _content.AddView(row, wide);
     }
 
     private CheckBox Check(string text, bool done, Action<bool> changed)
@@ -537,7 +544,7 @@ public partial class MainActivity
         button.Click += (_, _) => Commit();
 
         row.AddView(box, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
-        row.AddView(button, new LinearLayout.LayoutParams(Ui.Dp(this, 48), Ui.Dp(this, 48)) { LeftMargin = Ui.Dp(this, 8) });
+        row.AddView(button, new LinearLayout.LayoutParams(Ui.Dp(this, 48), ViewGroup.LayoutParams.MatchParent) { LeftMargin = Ui.Dp(this, 8) });
         _content.AddView(row, Ui.Wide(this, bottom: 6));
 
         if (_typingIn == key)

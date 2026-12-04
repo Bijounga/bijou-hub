@@ -50,16 +50,26 @@ public partial class MainActivity : Activity
         _update = Ui.Button(this, "", primary: true);
         _update.Visibility = ViewStates.Gone;
         _update.Click += async (_, _) => await InstallUpdate();
-        root.AddView(_update, Ui.Wide(this, bottom: 8));
+        root.AddView(_update, Inset(bottom: 8));
 
         _signIn = Ui.Button(this, "Sign in with Google", primary: true);
         _signIn.Visibility = ViewStates.Gone;
         _signIn.Click += async (_, _) => await Sync(ask: true);
-        root.AddView(_signIn, Ui.Wide(this, bottom: 8));
+        root.AddView(_signIn, Inset(bottom: 8));
 
         _scroll = new ScrollView(this);
         _content = Ui.Column(this);
+        _content.SetPadding(Ui.Dp(this, Margin), 0, Ui.Dp(this, Margin), 0);
         _scroll.AddView(_content);
+        // A thin, faint scrollbar, and rows fade out under the tab bar instead of being sliced.
+        var thumb = new Android.Graphics.Drawables.GradientDrawable();
+        thumb.SetColor(Android.Graphics.Color.Argb(70, Ui.Muted.R, Ui.Muted.G, Ui.Muted.B));
+        thumb.SetCornerRadius(Ui.Dp(this, 2));
+        thumb.SetSize(Ui.Dp(this, 3), Ui.Dp(this, 3));
+        _scroll.ScrollBarSize = Ui.Dp(this, 3);
+        _scroll.VerticalScrollbarThumbDrawable = thumb;
+        _scroll.VerticalFadingEdgeEnabled = true;
+        _scroll.SetFadingEdgeLength(Ui.Dp(this, 20));
         root.AddView(_scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
 
         var bar = Ui.Row(this);
@@ -83,11 +93,20 @@ public partial class MainActivity : Activity
             bar.AddView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         }
         _undo = UndoBar();
-        root.AddView(_undo, root.IndexOfChild(_scroll) + 1, Ui.Wide(this, bottom: 8));
-        root.AddView(bar, Ui.Wide(this));
+        root.AddView(_undo, root.IndexOfChild(_scroll) + 1, Inset(bottom: 8));
+        root.AddView(bar, Inset());
 
         SetContentView(root);
         Redraw();
+    }
+
+    private const int Margin = 16; // dp, at the sides
+
+    private LinearLayout.LayoutParams Inset(int bottom = 0)
+    {
+        var wide = Ui.Wide(this, bottom);
+        wide.LeftMargin = wide.RightMargin = Ui.Dp(this, Margin);
+        return wide;
     }
 
     protected override async void OnResume()
@@ -150,7 +169,8 @@ public partial class MainActivity : Activity
             TaskWidget.Refresh(this);
             // Not under someone in the notepad: only when there's something else to show, and nothing typed.
             // Not under a task being dragged either: letting go redraws.
-            if (!_dragging && (_tab != "Notes" || (!_drafts.ContainsKey("pad") && _data.Pad != _padSeen))) Redraw();
+            // And not at all if nothing differs from what's showing, so the page doesn't blink.
+            if (!_dragging && Shown() != _drawn && (_tab != "Notes" || (!_drafts.ContainsKey("pad") && _data.Pad != _padSeen))) Redraw();
         }
         catch (Exception e)
         {
@@ -254,8 +274,15 @@ public partial class MainActivity : Activity
         _scroll.ScrollTo(0, 0);
     }
 
+    // Everything a screen is built from, to tell whether it needs building again.
+    private string Shown() => System.Text.Json.JsonSerializer.Serialize(
+        new object?[] { _data.Projects, _data.Channels, _data.Tasks, _data.Pad, _data.Synced == null, DateTime.Today });
+
+    private string _drawn = "";
+
     private void Redraw()
     {
+        _drawn = Shown();
         _content.RemoveAllViews();
         foreach (var (name, view, icon, label, drawable) in _tabs)
         {
@@ -319,7 +346,7 @@ public partial class MainActivity : Activity
         public WindowInsets OnApplyWindowInsets(View view, WindowInsets insets)
         {
             var bars = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout() | WindowInsets.Type.Ime());
-            view.SetPadding(bars.Left + pad, bars.Top + pad, bars.Right + pad, bars.Bottom + pad / 2);
+            view.SetPadding(bars.Left, bars.Top + pad, bars.Right, bars.Bottom + pad / 2);
             return insets;
         }
     }
