@@ -93,8 +93,9 @@ public class TaskWidget : AppWidgetProvider
     private static void Draw(Context context, int widget)
     {
         var data = PhoneData.Shared;
+        var look = Look.Load(context);
         var scope = Settings(context).GetString("scope" + widget, "*")!;
-        var views = new RemoteViews(context.PackageName, Resource.Layout.tasks_widget);
+        var views = new RemoteViews(context.PackageName, look.Nerv ? Resource.Layout.tasks_widget_nerv : Resource.Layout.tasks_widget);
         const PendingIntentFlags Fixed = PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent;
 
         for (var i = 0; i < TaskLists.Scopes.Length; i++)
@@ -102,8 +103,10 @@ public class TaskWidget : AppWidgetProvider
             var (chip, label) = TaskLists.Scopes[i];
             var on = chip == scope;
             views.SetTextViewText(Chips[i], $"{label} {data.Open(chip).Count()}");
-            views.SetInt(Chips[i], "setBackgroundResource", on ? Resource.Drawable.chip_on : Resource.Drawable.chip_off);
-            views.SetTextColor(Chips[i], on ? Ui.Back : Ui.Ink);
+            views.SetInt(Chips[i], "setBackgroundResource", look.Nerv
+                ? on ? Resource.Drawable.chip_on_nerv : Resource.Drawable.chip_off_nerv
+                : on ? Resource.Drawable.chip_on : Resource.Drawable.chip_off);
+            views.SetTextColor(Chips[i], on ? look.Accent : look.Muted);
             var pick = Own(context, ScopeAction, widget, "scope/" + i).PutExtra(ScopeExtra, chip);
             views.SetOnClickPendingIntent(Chips[i], PendingIntent.GetBroadcast(context, 0, pick, Fixed));
         }
@@ -136,9 +139,13 @@ public class TaskWidget : AppWidgetProvider
 
     private static RemoteViews Row(Context context, DailyGoal task, string scope)
     {
-        var row = new RemoteViews(context.PackageName, Resource.Layout.tasks_widget_row);
-        row.SetImageViewResource(Resource.Id.box, task.Done ? Resource.Drawable.box_done : Resource.Drawable.box_empty);
-        row.SetTextViewText(Resource.Id.title, (task.Starred ? "★ " : "") + task.Text);
+        var look = Look.Now;
+        var row = new RemoteViews(context.PackageName, look.Nerv ? Resource.Layout.tasks_widget_row_nerv : Resource.Layout.tasks_widget_row);
+        row.SetImageViewResource(Resource.Id.box, look.Nerv
+            ? task.Done ? Resource.Drawable.box_done_nerv : Resource.Drawable.box_empty_nerv
+            : task.Done ? Resource.Drawable.box_done : Resource.Drawable.box_empty);
+        row.SetViewVisibility(Resource.Id.star, task.Starred ? ViewStates.Visible : ViewStates.Gone);
+        row.SetTextViewText(Resource.Id.title, task.Text);
         row.SetTextColor(Resource.Id.title, task.Done ? Ui.Muted : Ui.Ink);
         row.SetContentDescription(Resource.Id.tick, (task.Done ? "Untick " : "Tick ") + task.Text);
 

@@ -20,7 +20,8 @@ public partial class MainActivity : Activity
     private const string ScopeKey = "scope";
 
     private string _tab = "Videos";
-    private readonly List<Button> _tabs = new();
+    private readonly List<(string Name, LinearLayout View, ImageView Icon, TextView Label, int Drawable)> _tabs = new();
+    private bool _arriving = true; // a screen just opened, so its bars fill from empty
     private ScrollView _scroll = null!;
 
     private PhoneData _data = null!;
@@ -34,14 +35,16 @@ public partial class MainActivity : Activity
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        var look = Look.Load(this);
+        SetTheme(look.Nerv ? Resource.Style.Nerv : Resource.Style.Midnight);
         base.OnCreate(savedInstanceState);
+        Window!.SetBackgroundDrawable(new Backdrop(this));
         _data = PhoneData.Shared;
         _openId = savedInstanceState?.GetString(OpenKey);
         _tab = savedInstanceState?.GetString(TabKey) ?? "Videos";
         _scope = savedInstanceState?.GetString(ScopeKey) ?? "*";
 
         var root = Ui.Column(this);
-        root.SetBackgroundColor(Ui.Back);
         root.SetOnApplyWindowInsetsListener(new Insets(Ui.Dp(this, 16)));
 
         _update = Ui.Button(this, "", primary: true);
@@ -59,13 +62,25 @@ public partial class MainActivity : Activity
         _scroll.AddView(_content);
         root.AddView(_scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
 
-        var bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        foreach (var name in new[] { "Videos", "Tasks", "Notes" })
+        var bar = Ui.Row(this);
+        Ui.Frame(bar);
+        var inset = Ui.Dp(this, 4);
+        bar.SetPadding(inset, inset, inset, inset);
+        _tabs.Clear();
+        foreach (var (name, drawable) in new[] { ("Videos", Resource.Drawable.ic_videos), ("Tasks", Resource.Drawable.ic_tasks), ("Notes", Resource.Drawable.ic_notes) })
         {
-            var button = Ui.Button(this, name);
-            button.Click += (_, _) => SwitchTo(name);
-            _tabs.Add(button);
-            bar.AddView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { LeftMargin = Ui.Dp(this, 3), RightMargin = Ui.Dp(this, 3) });
+            var tab = Ui.Column(this);
+            tab.SetGravity(GravityFlags.CenterHorizontal);
+            tab.SetPadding(0, Ui.Dp(this, 8), 0, Ui.Dp(this, 6));
+            var icon = Ui.IconView(this, drawable, Ui.Muted, 22);
+            var label = Ui.Heading(this, name, 12, Ui.Muted);
+            label.Gravity = GravityFlags.Center;
+            tab.AddView(icon, Ui.Wide(this, bottom: 2));
+            tab.AddView(label, Ui.Wide(this));
+            tab.Clickable = true;
+            tab.Click += (_, _) => SwitchTo(name);
+            _tabs.Add((name, tab, icon, label, drawable));
+            bar.AddView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         }
         _undo = UndoBar();
         root.AddView(_undo, root.IndexOfChild(_scroll) + 1, Ui.Wide(this, bottom: 8));
@@ -222,6 +237,7 @@ public partial class MainActivity : Activity
         if (_tab == "Notes") SavePad();
         HideKeyboard();
         _tab = tab;
+        _arriving = true;
         _openId = null;
         _typingIn = null;
         Redraw();
@@ -231,6 +247,7 @@ public partial class MainActivity : Activity
     private void Open(string? projectId)
     {
         HideKeyboard();
+        _arriving = true;
         _openId = projectId;
         _typingIn = null;
         Redraw();
@@ -240,10 +257,14 @@ public partial class MainActivity : Activity
     private void Redraw()
     {
         _content.RemoveAllViews();
-        for (var i = 0; i < _tabs.Count; i++)
+        foreach (var (name, view, icon, label, drawable) in _tabs)
         {
-            var on = _tabs[i].Text == _tab;
-            _tabs[i].SetTextColor(on ? Ui.Accent : Ui.Muted);
+            var on = name == _tab;
+            var color = on ? Ui.Accent : Ui.Muted;
+            view.Selected = on;
+            view.Background = Ui.Pressable(on ? new Box(this, Look.Now.SelectedFill, Look.Now.SelectedEdge, ticks: true) : null, this);
+            icon.ImageTintList = Android.Content.Res.ColorStateList.ValueOf(color);
+            label.SetTextColor(color);
         }
 
         if (_tab == "Tasks") ShowTasks();
@@ -251,9 +272,11 @@ public partial class MainActivity : Activity
         else if (_data.Projects.FirstOrDefault(p => p.Id == _openId) is { } project) ShowProject(project);
         else ShowVideos();
 
-        _statusLine = Ui.Text(this, Status(), 12, Ui.Muted);
+        _statusLine = Ui.Text(this, Status(), 11, Ui.Muted);
+        _statusLine.Gravity = GravityFlags.Center;
         _statusLine.SetPadding(0, Ui.Dp(this, 20), 0, Ui.Dp(this, 8));
-        _content.AddView(_statusLine);
+        _content.AddView(_statusLine, Ui.Wide(this));
+        _arriving = false;
     }
 
     private string Status()

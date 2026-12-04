@@ -37,46 +37,76 @@ public partial class MainActivity
         }
     }
 
-    // The ones being worked on get a card; the ones not started yet are one quiet line.
+    // The ones being worked on get a card with their progress; the rest are one quiet line.
     private View VideoRow(Project project)
     {
         var card = Ui.CardBox(this);
         var started = project.IsMain || project.Completion > 0;
-        card.AddView(Ui.Text(this, (project.IsMain ? "★  " : "") + project.Name, started ? 18 : 15, started ? Ui.Ink : Ui.Muted, bold: started));
+        var top = Ui.Row(this);
+        if (project.IsMain)
+            top.AddView(Ui.IconView(this, Resource.Drawable.ic_star, Look.Now.Hazard, 16, "Main video"),
+                new LinearLayout.LayoutParams(Ui.Dp(this, 24), Ui.Dp(this, 24)));
+        var name = started ? Ui.Text(this, project.Name, 17, Ui.Ink, bold: true) : Ui.Text(this, project.Name, 15, Ui.Muted);
+        top.AddView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         if (started)
         {
-            card.AddView(Ui.Progress(this, project.Completion));
-            var next = project.NextIncompleteGoal();
-            card.AddView(Ui.Text(this, project.CompletionPercentText + (next == null ? "" : $"  ·  {next.Name}"), 13, Ui.Accent));
+            var percent = Ui.Heading(this, project.CompletionPercentText, 22, Ui.Accent);
+            percent.SetPadding(Ui.Dp(this, 12), 0, 0, 0);
+            top.AddView(percent);
         }
         else
         {
-            var pad = Ui.Dp(this, 12);
-            card.SetPadding(Ui.Dp(this, 16), pad, Ui.Dp(this, 16), pad);
+            top.AddView(Ui.IconView(this, Resource.Drawable.ic_chevron_right, Ui.Muted, 16));
+            card.SetPadding(Ui.Dp(this, 16), Ui.Dp(this, 12), Ui.Dp(this, 12), Ui.Dp(this, 12));
             card.LayoutParameters = Ui.Wide(this, bottom: 8);
         }
+        card.AddView(top, Ui.Wide(this));
+        if (started)
+        {
+            card.AddView(new ProgressLine(this, project.Completion, _arriving), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
+            {
+                TopMargin = Ui.Dp(this, 12)
+            });
+            if (project.NextIncompleteGoal() is { } next)
+            {
+                var line = Ui.Text(this, "Next: " + next.Name, 13, Ui.Muted);
+                line.SetPadding(0, Ui.Dp(this, 10), 0, 0);
+                card.AddView(line);
+            }
+        }
         card.Clickable = true;
+        card.Foreground = Ui.Pressable(card.Foreground, this);
         card.Click += (_, _) => Open(project.Id);
         return card;
     }
 
     private void ShowProject(Project project)
     {
-        var back = Ui.Text(this, "‹  Videos", 16, Ui.Accent);
-        back.SetPadding(0, Ui.Dp(this, 8), 0, Ui.Dp(this, 12));
+        var back = Ui.IconText(this, Resource.Drawable.ic_back, "Videos", 15, Ui.Accent);
         back.Click += (_, _) => Open(null);
-        _content.AddView(back);
-        _content.AddView(Ui.Text(this, project.Name, 24, Ui.Ink, bold: true));
-        _content.AddView(Ui.Text(this, $"{project.CompletionPercentText} complete", 14, Ui.Muted));
-        _content.AddView(Ui.Progress(this, project.Completion));
+        _content.AddView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+
+        var head = Ui.CardBox(this);
+        head.AddView(Ui.Heading(this, project.Name, 22, Ui.Ink));
+        var done = Ui.Text(this, $"{project.CompletionPercentText} complete", 13, Ui.Muted);
+        done.SetPadding(0, Ui.Dp(this, 4), 0, Ui.Dp(this, 10));
+        head.AddView(done);
+        head.AddView(new ProgressLine(this, project.Completion, _arriving), Ui.Wide(this));
+        _content.AddView(head);
 
         _content.AddView(Ui.Label(this, "GOALS"));
-        foreach (var goal in project.Goals) AddGoalRow(project, goal, 0);
+        if (project.Goals.Count > 0)
+        {
+            var goals = Ui.CardBox(this);
+            goals.SetPadding(Ui.Dp(this, 8), Ui.Dp(this, 6), Ui.Dp(this, 8), Ui.Dp(this, 6));
+            foreach (var goal in project.Goals) AddGoalRow(goals, project, goal, 0);
+            _content.AddView(goals);
+        }
         AddBox("goal:" + project.Id, "Add a goal", text =>
             Change(new PhoneChange { Kind = PhoneChange.NewGoal, ProjectId = project.Id, Text = text }));
 
         _content.AddView(Ui.Label(this, "TASKS"));
-        foreach (var task in OpenTasks().Where(t => t.ProjectId == project.Id)) _content.AddView(Swipeable(task, showProject: false));
+        foreach (var task in OpenTasks().Where(t => t.ProjectId == project.Id)) _content.AddView(TaskCard(Swipeable(task, showProject: false)), Ui.Wide(this, bottom: 8));
         AddBox("task:" + project.Id, "Add a task for this video", text =>
             NewTask(new DailyGoal { Text = text, Group = GoogleGoalsSync.EditingGroup, ProjectId = project.Id, ProjectName = project.Name }));
 
@@ -84,7 +114,7 @@ public partial class MainActivity
         if (!string.IsNullOrWhiteSpace(project.NotesPlainText))
         {
             var card = Ui.CardBox(this);
-            card.AddView(Ui.Text(this, project.NotesPlainText.Trim(), 15, Ui.Ink));
+            card.AddView(Ui.Text(this, project.NotesPlainText.Trim(), 14, Ui.Ink));
             _content.AddView(card);
         }
         AddBox("note:" + project.Id, "Add a note", text =>
@@ -92,24 +122,24 @@ public partial class MainActivity
     }
 
     // A goal with sub-goals is a heading; its progress comes from them.
-    private void AddGoalRow(Project project, Goal goal, int depth)
+    private void AddGoalRow(LinearLayout into, Project project, Goal goal, int depth)
     {
         View row;
         if (goal.SubGoals.Count > 0)
         {
-            row = Ui.Text(this, goal.Name, 16, Ui.Ink, bold: true);
-            row.SetPadding(0, Ui.Dp(this, 8), 0, Ui.Dp(this, 4));
+            row = Ui.Text(this, goal.Name, 15, Ui.Ink, bold: true);
+            row.SetPadding(Ui.Dp(this, 8), Ui.Dp(this, 10), 0, Ui.Dp(this, 4));
         }
         else
         {
             row = Check(goal.Name, goal.IsComplete, done =>
                 Change(new PhoneChange { Kind = PhoneChange.Tick, ProjectId = project.Id, GoalId = goal.Id, Done = done }));
         }
-        _content.AddView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
+        into.AddView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
         {
             LeftMargin = Ui.Dp(this, depth * 24)
         });
-        foreach (var sub in goal.SubGoals) AddGoalRow(project, sub, depth + 1);
+        foreach (var sub in goal.SubGoals) AddGoalRow(into, project, sub, depth + 1);
     }
 
     // ---------- Tasks ----------
@@ -125,29 +155,31 @@ public partial class MainActivity
         foreach (var (scope, label) in TaskLists.Scopes)
         {
             var count = open.Count(t => scope == "*" || GoogleGoalsSync.GroupOf(t) == scope);
-            var chip = Ui.Button(this, $"{label} {count}", primary: scope == _scope);
-            chip.SetMinHeight(Ui.Dp(this, 40));
-            chip.SetMinimumWidth(0);
-            chip.SetMinWidth(0);
-            chip.SetPadding(Ui.Dp(this, 14), 0, Ui.Dp(this, 14), 0);
+            var chip = Ui.Chip(this, $"{label} {count}", scope == _scope);
             chip.Click += (_, _) =>
             {
                 _scope = scope;
                 Redraw();
             };
-            chips.AddView(chip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { RightMargin = Ui.Dp(this, 8) });
+            chips.AddView(chip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { RightMargin = Ui.Dp(this, 6) });
         }
         var scroller = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
         scroller.AddView(chips);
-        _content.AddView(scroller, Ui.Wide(this, bottom: 8));
+        _content.AddView(scroller, Ui.Wide(this, bottom: 12));
 
         var group = _scope == "*" ? GoogleGoalsSync.EditingGroup : _scope;
         AddBox("task:" + _scope, "Add a task", text => NewTask(new DailyGoal { Text = text, Group = group }));
 
         var shown = open.Where(t => _scope == "*" || GoogleGoalsSync.GroupOf(t) == _scope).ToList();
-        if (shown.Count == 0) _content.AddView(Ui.Text(this, "Nothing left here.", 14, Ui.Muted));
+        if (shown.Count == 0)
+        {
+            var none = Ui.Text(this, "Nothing left here.", 14, Ui.Muted);
+            none.Gravity = GravityFlags.Center;
+            none.SetPadding(0, Ui.Dp(this, 24), 0, Ui.Dp(this, 16));
+            _content.AddView(none, Ui.Wide(this));
+        }
         var list = Ui.Column(this);
-        foreach (var task in shown) list.AddView(DragRow(list, task));
+        foreach (var task in shown) list.AddView(DragRow(list, task), Ui.Wide(this, bottom: RowGap));
         _content.AddView(list, Ui.Wide(this));
         ShowCompletedToday();
         OfferWidget();
@@ -157,8 +189,7 @@ public partial class MainActivity
     private void OfferWidget()
     {
         if (TaskWidget.IsOnHomeScreen(this)) return;
-        var offer = Ui.Text(this, "+  Put tasks on your home screen", 14, Ui.Accent);
-        offer.SetPadding(0, Ui.Dp(this, 16), 0, Ui.Dp(this, 8));
+        var offer = Ui.IconText(this, Resource.Drawable.ic_add, "Put tasks on your home screen", 14, Ui.Accent);
         offer.Click += (_, _) =>
         {
             if (!TaskWidget.Pin(this))
@@ -175,8 +206,8 @@ public partial class MainActivity
         var done = _data.DoneToday(_scope).ToList();
         if (done.Count == 0) return;
 
-        var toggle = Ui.Text(this, $"{(_showCompleted ? "▾" : "▸")}  Completed today  {done.Count}", 15, Ui.Muted);
-        toggle.SetPadding(0, Ui.Dp(this, 16), 0, Ui.Dp(this, 12));
+        var toggle = Ui.IconText(this, _showCompleted ? Resource.Drawable.ic_chevron_down : Resource.Drawable.ic_chevron_right,
+            $"Completed today  {done.Count}", 14, Ui.Muted);
         toggle.Click += (_, _) =>
         {
             _showCompleted = !_showCompleted;
@@ -187,9 +218,9 @@ public partial class MainActivity
 
         foreach (var task in done)
         {
-            var row = TaskRow(task, showProject: true);
-            row.Alpha = 0.6f;
-            _content.AddView(row);
+            var row = TaskCard(TaskRow(task, showProject: true));
+            row.Alpha = 0.65f;
+            _content.AddView(row, Ui.Wide(this, bottom: RowGap));
         }
     }
 
@@ -197,7 +228,7 @@ public partial class MainActivity
 
     // Slide a task left to delete it, right to star it (or unstar it).
     private View Swipeable(DailyGoal task, bool showProject) =>
-        new SwipeRow(this, TaskRow(task, showProject), task.Starred ? "☆  Unstar" : "★  Star",
+        new SwipeRow(this, TaskRow(task, showProject), task.Starred ? "Unstar" : "Star",
             held => _dragging = held,
             left: () => AskDelete(task),
             right: () =>
@@ -221,6 +252,7 @@ public partial class MainActivity
     {
         var bar = Ui.CardBox(this);
         bar.Orientation = Orientation.Horizontal;
+        bar.SetGravity(GravityFlags.CenterVertical);
         bar.SetPadding(Ui.Dp(this, 16), Ui.Dp(this, 4), Ui.Dp(this, 4), Ui.Dp(this, 4));
         bar.Visibility = ViewStates.Gone;
 
@@ -229,8 +261,7 @@ public partial class MainActivity
         _undoText.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
         bar.AddView(_undoText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { Gravity = GravityFlags.CenterVertical });
 
-        var undo = Ui.Button(this, "Undo", primary: true);
-        undo.SetMinHeight(Ui.Dp(this, 40));
+        var undo = Ui.Chip(this, "Undo", on: true);
         undo.Click += (_, _) =>
         {
             _deleting = null;
@@ -271,12 +302,10 @@ public partial class MainActivity
     private View DragRow(LinearLayout list, DailyGoal task)
     {
         var row = new LinearLayout(this) { Orientation = Orientation.Horizontal, Tag = task.StableKey };
-        row.SetBackgroundColor(Ui.Back); // so it covers the others while it's held
+        Ui.Frame(row, ticks: task.Starred); // opaque, so it covers the others while it's held
         row.AddView(Swipeable(task, showProject: true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
 
-        var handle = Ui.Text(this, "≡", 24, Ui.Muted);
-        handle.Gravity = GravityFlags.Center;
-        handle.ContentDescription = "Move " + task.Text;
+        var handle = Ui.IconView(this, Resource.Drawable.ic_drag, Ui.Muted, 18, "Move " + task.Text);
         row.AddView(handle, new LinearLayout.LayoutParams(Ui.Dp(this, 48), ViewGroup.LayoutParams.MatchParent));
 
         float start = 0;
@@ -312,13 +341,13 @@ public partial class MainActivity
                     {
                         list.RemoveView(below);
                         list.AddView(below, at);
-                        start += below.Height;
+                        start += below.Height + Ui.Dp(this, RowGap);
                     }
                     else if (moved < 0 && at > 0 && list.GetChildAt(at - 1) is { } above && -moved > above.Height / 2f)
                     {
                         list.RemoveView(above);
                         list.AddView(above, at);
-                        start -= above.Height;
+                        start -= above.Height + Ui.Dp(this, RowGap);
                     }
                     row.TranslationY = y - start;
                     break;
@@ -345,15 +374,37 @@ public partial class MainActivity
         return row;
     }
 
+    private const int RowGap = 8; // dp, between task cards
+
+    private View TaskCard(View inside)
+    {
+        var card = Ui.Column(this);
+        Ui.Frame(card, ticks: false);
+        card.AddView(inside, Ui.Wide(this));
+        return card;
+    }
+
     private View TaskRow(DailyGoal task, bool showProject)
     {
         var column = Ui.Column(this);
-        column.AddView(Check((task.Starred ? "★ " : "") + task.Text, task.Done, done =>
+        column.SetPadding(Ui.Dp(this, 6), Ui.Dp(this, 4), Ui.Dp(this, 6), Ui.Dp(this, 4));
+        var check = Check(task.Text, task.Done, done =>
         {
             _data.TickTask(task, done);
             Redraw();
             _ = Sync(ask: false);
-        }));
+        });
+        if (task.Done)
+        {
+            check.PaintFlags |= PaintFlags.StrikeThruText;
+            check.SetTextColor(Ui.Muted);
+        }
+        var top = Ui.Row(this);
+        top.AddView(check, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        if (task.Starred)
+            top.AddView(Ui.IconView(this, Resource.Drawable.ic_star, Look.Now.Hazard, 16, "Starred"),
+                new LinearLayout.LayoutParams(Ui.Dp(this, 24), Ui.Dp(this, 24)));
+        column.AddView(top, Ui.Wide(this));
         var under = string.Join("  ·  ", new[]
         {
             DateTime.TryParse(task.Due, out var due) ? due.ToString("MMM d") : null,
@@ -362,7 +413,7 @@ public partial class MainActivity
         if (under.Length > 0)
         {
             var line = Ui.Text(this, under, 12, Ui.Muted);
-            line.SetPadding(Ui.Dp(this, 32), 0, 0, Ui.Dp(this, 4));
+            line.SetPadding(Ui.Dp(this, 40), 0, 0, Ui.Dp(this, 6));
             column.AddView(line);
         }
         return column;
@@ -390,12 +441,12 @@ public partial class MainActivity
             Gravity = GravityFlags.Top | GravityFlags.Start,
             InputType = Android.Text.InputTypes.ClassText | Android.Text.InputTypes.TextFlagMultiLine | Android.Text.InputTypes.TextFlagCapSentences
         };
-        _pad.SetTextColor(Ui.Ink);
-        _pad.SetHintTextColor(Ui.Muted);
-        _pad.SetMinLines(10);
+        Ui.Field(_pad);
+        _pad.SetLineSpacing(Ui.Dp(this, 4), 1);
+        _pad.SetMinLines(12);
         _pad.Text = _drafts.GetValueOrDefault("pad") ?? _padSeen;
         _pad.TextChanged += (_, _) => _drafts["pad"] = _pad.Text ?? "";
-        _content.AddView(_pad, Ui.Wide(this, bottom: 8));
+        _content.AddView(_pad, Ui.Wide(this, bottom: 10));
 
         var save = Ui.Button(this, "Save", primary: true);
         save.Click += (_, _) =>
@@ -417,42 +468,48 @@ public partial class MainActivity
 
     // ---------- Pieces ----------
 
-    // The tab's name, with the check-for-updates icon at the far end.
+    // The tab's name, with the look switch and the check-for-updates icon at the far end.
     private void Title(string text)
     {
-        var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        row.AddView(Ui.Text(this, text, 28, Ui.Ink, bold: true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        var row = Ui.Row(this);
+        row.AddView(Ui.Heading(this, text, 28, Ui.Ink), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
 
-        var check = Ui.Text(this, "↻", 24, Ui.Muted);
-        check.Gravity = GravityFlags.Center;
-        check.ContentDescription = "Check for updates";
+        var theme = Ui.IconButton(this, Resource.Drawable.ic_theme, Look.Now.Nerv ? "Switch to Midnight" : "Switch to NERV", Ui.Muted);
+        theme.Click += (_, _) =>
+        {
+            Look.Switch(this);
+            TaskWidget.Refresh(this);
+            Recreate(); // keeps the tab, what's half typed and a waiting Undo, like turning the phone
+        };
+        var check = Ui.IconButton(this, Resource.Drawable.ic_refresh, "Check for updates", Ui.Muted);
         check.Click += async (_, _) =>
         {
             _ = Sync(ask: false);
             await CheckForUpdate(told: true);
         };
-        row.AddView(check, new LinearLayout.LayoutParams(Ui.Dp(this, 48), ViewGroup.LayoutParams.MatchParent));
-        _content.AddView(row, Ui.Wide(this, bottom: 8));
+        foreach (var icon in new[] { theme, check })
+            row.AddView(icon, new LinearLayout.LayoutParams(Ui.Dp(this, 48), Ui.Dp(this, 48)));
+        _content.AddView(row, Ui.Wide(this, bottom: 10));
     }
 
     private CheckBox Check(string text, bool done, Action<bool> changed)
     {
-        var box = new CheckBox(this) { Text = text, TextSize = 16, Checked = done };
-        box.SetTextColor(Ui.Ink);
+        var box = new CheckBox(this) { Text = text, Checked = done };
+        Ui.Ticks(box);
+        Ui.Type(box, 15, Ui.Ink);
         box.SetMinHeight(Ui.Dp(this, 44));
         box.CheckedChange += (_, e) => box.Post(() => changed(e.IsChecked));
         return box;
     }
 
-    // A one-line box with Add beside it, right where the thing will appear.
+    // A one-line box with a plus beside it, right where the thing will appear.
     private void AddBox(string key, string hint, Action<string> add)
     {
-        var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        var row = Ui.Row(this);
         var box = new EditText(this) { Hint = hint, ImeOptions = ImeAction.Done };
         box.SetSingleLine(true);
         box.InputType = Android.Text.InputTypes.ClassText | Android.Text.InputTypes.TextFlagCapSentences;
-        box.SetTextColor(Ui.Ink);
-        box.SetHintTextColor(Ui.Muted);
+        Ui.Field(box);
         box.Text = _drafts.GetValueOrDefault(key) ?? "";
 
         void Commit()
@@ -475,13 +532,13 @@ public partial class MainActivity
         {
             if (e.ActionId == ImeAction.Done) Commit();
         };
-        var button = Ui.Button(this, "Add");
-        button.SetMinHeight(Ui.Dp(this, 40));
+        var button = Ui.IconButton(this, Resource.Drawable.ic_add, "Add", Ui.Accent);
+        button.Background = Ui.Pressable(new Box(this, Look.Now.SelectedFill, Look.Now.SelectedEdge, ticks: true), this);
         button.Click += (_, _) => Commit();
 
         row.AddView(box, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
-        row.AddView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
-        _content.AddView(row, Ui.Wide(this, bottom: 4));
+        row.AddView(button, new LinearLayout.LayoutParams(Ui.Dp(this, 48), Ui.Dp(this, 48)) { LeftMargin = Ui.Dp(this, 8) });
+        _content.AddView(row, Ui.Wide(this, bottom: 6));
 
         if (_typingIn == key)
         {

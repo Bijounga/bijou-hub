@@ -1,5 +1,4 @@
 using Android.Content;
-using Android.Graphics;
 using Android.Views;
 using Android.Widget;
 
@@ -9,9 +8,6 @@ namespace BijouHub.Droid;
 // showing underneath. Up-and-down movement is left alone, so the page still scrolls.
 public class SwipeRow : FrameLayout
 {
-    private static readonly Color Danger = Color.ParseColor("#E5484D");
-    private static readonly Color Star = Color.ParseColor("#F5B942");
-
     private readonly View _content;
     private readonly TextView _hint;
     private readonly string _rightText;
@@ -28,12 +24,13 @@ public class SwipeRow : FrameLayout
         (_content, _rightText, _held, _left, _right) = (content, rightText, held, left, right);
         _slop = ViewConfiguration.Get(context)!.ScaledTouchSlop;
 
-        _hint = Ui.Text(context, "", 14, Ui.Back, bold: true);
+        _hint = Ui.Text(context, "", 14, Look.Now.OnAccent, bold: true);
+        _hint.CompoundDrawablePadding = Ui.Dp(context, 8);
         _hint.SetPadding(Ui.Dp(context, 16), 0, Ui.Dp(context, 16), 0);
         _hint.Visibility = ViewStates.Invisible;
         AddView(_hint, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
 
-        content.SetBackgroundColor(Ui.Back); // covers the hint until slid aside
+        content.SetBackgroundColor(Look.Now.Panel); // covers the hint until slid aside
         AddView(content, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
     }
 
@@ -86,7 +83,8 @@ public class SwipeRow : FrameLayout
         _content.TranslationX = by;
         var deleting = by < 0;
         _hint.Visibility = ViewStates.Visible;
-        _hint.SetBackgroundColor(deleting ? Danger : Star);
+        _hint.SetBackgroundColor(deleting ? Look.Now.Danger : Look.Now.Hazard);
+        _hint.SetCompoundDrawables(deleting ? null : Ui.Icon(Context!, Resource.Drawable.ic_star, Look.Now.OnAccent, 16), null, null, null);
         _hint.Gravity = (deleting ? GravityFlags.End : GravityFlags.Start) | GravityFlags.CenterVertical;
         _hint.Text = deleting ? "Delete" : _rightText;
         // Faint until it's far enough to count.

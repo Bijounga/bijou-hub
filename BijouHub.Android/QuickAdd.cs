@@ -18,6 +18,8 @@ public class QuickAdd : Activity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        var look = Look.Load(this);
+        SetTheme(look.Nerv ? Resource.Style.Nerv_Dialog : Resource.Style.Midnight_Dialog);
         base.OnCreate(savedInstanceState);
         var scope = Intent?.GetStringExtra("scope") ?? "*";
         // As in the app: from "All" a new task goes to Editing.
@@ -27,15 +29,17 @@ public class QuickAdd : Activity
         var column = Ui.Column(this);
         var pad = Ui.Dp(this, 16);
         column.SetPadding(pad, pad, pad, pad);
-        column.SetBackgroundColor(Ui.Back);
-        column.AddView(Ui.Text(this, "New task in " + list, 13, Ui.Muted));
+        column.Background = new Box(this, look.Panel, look.Edge, ticks: true);
+        var title = Ui.Heading(this, "New task in " + list, 17, Ui.Ink);
+        title.SetPadding(0, 0, 0, Ui.Dp(this, 12));
+        column.AddView(title);
+        Window!.SetBackgroundDrawable(new Android.Graphics.Drawables.ColorDrawable(Android.Graphics.Color.Transparent));
 
         var box = new EditText(this) { Hint = "What needs doing?", ImeOptions = ImeAction.Done };
         box.SetSingleLine(true);
         box.InputType = Android.Text.InputTypes.ClassText | Android.Text.InputTypes.TextFlagCapSentences;
-        box.SetTextColor(Ui.Ink);
-        box.SetHintTextColor(Ui.Muted);
-        column.AddView(box, Ui.Wide(this, bottom: 8));
+        Ui.Field(box);
+        column.AddView(box, Ui.Wide(this, bottom: 10));
 
         var added = false;
         void Add()

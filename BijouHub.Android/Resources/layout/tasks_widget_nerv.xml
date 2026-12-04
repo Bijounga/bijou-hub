@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="10dp" android:background="@drawable/widget_back_nerv">
+
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <TextView android:id="@+id/chip0" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
+        android:layout_marginHorizontal="2dp" android:gravity="center" android:maxLines="1" android:textSize="13sp"
+        android:fontFamily="sans-serif-condensed-medium" android:textAllCaps="true" android:textColor="#7E9CA3" android:background="@drawable/chip_off_nerv" android:text="All" />
+    <TextView android:id="@+id/chip1" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
+        android:layout_marginHorizontal="2dp" android:gravity="center" android:maxLines="1" android:textSize="13sp"
+        android:fontFamily="sans-serif-condensed-medium" android:textAllCaps="true" android:textColor="#7E9CA3" android:background="@drawable/chip_off_nerv" android:text="Editing" />
+    <TextView android:id="@+id/chip2" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
+        android:layout_marginHorizontal="2dp" android:gravity="center" android:maxLines="1" android:textSize="13sp"
+        android:fontFamily="sans-serif-condensed-medium" android:textAllCaps="true" android:textColor="#7E9CA3" android:background="@drawable/chip_off_nerv" android:text="Life" />
+    <TextView android:id="@+id/chip3" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
+        android:layout_marginHorizontal="2dp" android:gravity="center" android:maxLines="1" android:textSize="13sp"
+        android:fontFamily="sans-serif-condensed-medium" android:textAllCaps="true" android:textColor="#7E9CA3" android:background="@drawable/chip_off_nerv" android:text="Study" />
+    <TextView android:id="@+id/chip4" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1"
+        android:layout_marginHorizontal="2dp" android:gravity="center" android:maxLines="1" android:textSize="13sp"
+        android:fontFamily="sans-serif-condensed-medium" android:textAllCaps="true" android:textColor="#7E9CA3" android:background="@drawable/chip_off_nerv" android:text="Other" />
+  </LinearLayout>
+
+  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp">
+    <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none" />
+    <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center" android:textSize="13sp" android:fontFamily="monospace" android:textColor="#7E9CA3" android:text="Nothing left here." />
+  </FrameLayout>
+
+  <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:orientation="horizontal">
+    <TextView android:id="@+id/add" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:gravity="center_vertical" android:paddingStart="12dp" android:textSize="13sp" android:fontFamily="monospace" android:textColor="#7E9CA3"
+        android:background="@drawable/chip_off_nerv" android:drawableStart="@drawable/ic_add" android:drawableTint="#33E1FF"
+        android:drawablePadding="8dp" android:text="Add a task" />
+    <ImageView android:id="@+id/refresh" android:layout_width="40dp" android:layout_height="match_parent"
+        android:scaleType="center" android:src="@drawable/ic_refresh" android:tint="#7E9CA3" android:contentDescription="Refresh" />
+    <ImageView android:id="@+id/open" android:layout_width="40dp" android:layout_height="match_parent"
+        android:scaleType="center" android:src="@drawable/ic_open" android:tint="#7E9CA3" android:contentDescription="Open BijouHub" />
+  </LinearLayout>
+</LinearLayout>

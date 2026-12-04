@@ -11,12 +11,15 @@
   <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
       android:orientation="vertical" android:paddingVertical="4dp">
     <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:maxLines="2" android:ellipsize="end" android:textSize="14sp" android:textColor="#ECEEF1" />
+        android:maxLines="2" android:ellipsize="end" android:textSize="14sp"  android:textColor="#ECE9E2" />
     <TextView android:id="@+id/due" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:textSize="11sp" android:textColor="#8C929C" />
+        android:textSize="11sp"  android:textColor="#9A9DA6" />
   </LinearLayout>
+
+  <ImageView android:id="@+id/star" android:layout_width="14dp" android:layout_height="14dp" android:layout_marginStart="8dp"
+      android:src="@drawable/ic_star" android:tint="#F2A65A" android:contentDescription="Starred" />
 
   <TextView android:id="@+id/project" android:layout_width="wrap_content" android:layout_height="wrap_content"
       android:maxWidth="96dp" android:maxLines="1" android:ellipsize="end" android:layout_marginStart="8dp"
-      android:layout_marginEnd="4dp" android:textSize="11sp" android:textColor="#8C929C" />
+      android:layout_marginEnd="4dp" android:textSize="11sp"  android:textColor="#9A9DA6" />
 </LinearLayout>

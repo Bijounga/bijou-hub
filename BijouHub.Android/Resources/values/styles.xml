@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Midnight" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <item name="android:colorAccent">#4FD1C5</item>
+    <item name="android:colorControlActivated">#4FD1C5</item>
+  </style>
+  <style name="Midnight.Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+    <item name="android:colorAccent">#4FD1C5</item>
+    <item name="android:colorControlActivated">#4FD1C5</item>
+  </style>
+  <style name="Nerv" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <item name="android:colorAccent">#33E1FF</item>
+    <item name="android:colorControlActivated">#33E1FF</item>
+  </style>
+  <style name="Nerv.Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+    <item name="android:colorAccent">#33E1FF</item>
+    <item name="android:colorControlActivated">#33E1FF</item>
+  </style>
+</resources>
