@@ -9,14 +9,18 @@ using BijouHub.Services;
 
 namespace BijouHub.Droid;
 
-// One screen at a time: the list of videos, or one video's goals and notes. "Add an idea" is at the
-// bottom of both.
+// One screen at a time, with Videos, Tasks and Notes tabs at the bottom. The screens are in Screens.cs.
 [Activity(Label = "BijouHub", MainLauncher = true, LaunchMode = LaunchMode.SingleTop,
     Theme = "@android:style/Theme.DeviceDefault.NoActionBar",
     WindowSoftInputMode = SoftInput.AdjustResize)]
-public class MainActivity : Activity
+public partial class MainActivity : Activity
 {
     private const string OpenKey = "open";
+    private const string TabKey = "tab";
+
+    private string _tab = "Videos";
+    private readonly List<Button> _tabs = new();
+    private ScrollView _scroll = null!;
 
     private PhoneData _data = null!;
     private LinearLayout _content = null!;
@@ -32,6 +36,7 @@ public class MainActivity : Activity
         base.OnCreate(savedInstanceState);
         _data = new PhoneData();
         _openId = savedInstanceState?.GetString(OpenKey);
+        _tab = savedInstanceState?.GetString(TabKey) ?? "Videos";
 
         var root = Ui.Column(this);
         root.SetBackgroundColor(Ui.Back);
@@ -47,17 +52,23 @@ public class MainActivity : Activity
         _signIn.Click += async (_, _) => await Sync(ask: true);
         root.AddView(_signIn, Ui.Wide(this, bottom: 8));
 
-        var scroll = new ScrollView(this);
+        _scroll = new ScrollView(this);
         _content = Ui.Column(this);
-        scroll.AddView(_content);
-        root.AddView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
+        _scroll.AddView(_content);
+        root.AddView(_scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
 
-        var idea = Ui.Button(this, "+  Add an idea", primary: true);
-        idea.Click += (_, _) => Capture();
-        root.AddView(idea, Ui.Wide(this));
+        var bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        foreach (var name in new[] { "Videos", "Tasks", "Notes" })
+        {
+            var button = Ui.Button(this, name);
+            button.Click += (_, _) => SwitchTo(name);
+            _tabs.Add(button);
+            bar.AddView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { LeftMargin = Ui.Dp(this, 3), RightMargin = Ui.Dp(this, 3) });
+        }
+        root.AddView(bar, Ui.Wide(this));
 
         SetContentView(root);
-        Show();
+        Redraw();
     }
 
     protected override async void OnResume()
@@ -88,13 +99,13 @@ public class MainActivity : Activity
 
     private async Task Pull()
     {
-        _status = "Syncing…";
-        Show();
+        SetStatus("Syncing…");
         try
         {
-            await _data.SyncAsync(new Drive(_token!, "BijouHub"));
-            _status = "";
-            Show();
+            await _data.SyncAsync(new Drive(_token!, "BijouHub"), _token!);
+            SetStatus("");
+            // Not under someone in the notepad: only when there's something else to show, and nothing typed.
+            if (_tab != "Notes" || (!_drafts.ContainsKey("pad") && _data.Pad != _padSeen)) Redraw();
         }
         catch (Exception e)
         {
@@ -102,11 +113,17 @@ public class MainActivity : Activity
         }
     }
 
+    // The status line changes on its own; the screen under it is only redrawn when there's something new.
+    private void SetStatus(string status)
+    {
+        _status = status;
+        if (_statusLine != null) _statusLine.Text = Status();
+    }
+
     private void Fail(Exception e)
     {
         Android.Util.Log.Warn("BijouHub", e.ToString());
-        _status = e is HttpRequestException { StatusCode: null } or TaskCanceledException ? "Offline. Your changes will send later." : "Couldn't sync: " + e.Message;
-        Show();
+        SetStatus(e is HttpRequestException { StatusCode: null } or TaskCanceledException ? "Offline. Your changes will send later." : "Couldn't sync: " + e.Message);
     }
 
     protected override async void OnActivityResult(int requestCode, Result resultCode, Intent? data)
@@ -127,63 +144,74 @@ public class MainActivity : Activity
     }
 
     // Saved on the phone at once, then sent.
-    private async void Change(PhoneChange change)
+    private async void Change(PhoneChange change, bool redraw = true)
     {
         _data.Add(change);
-        Show();
+        if (redraw) Redraw();
         if (_token != null) await Sync(ask: false);
+    }
+
+    protected override void OnPause()
+    {
+        SavePad();
+        base.OnPause();
     }
 
     protected override void OnSaveInstanceState(Bundle outState)
     {
         outState.PutString(OpenKey, _openId);
+        outState.PutString(TabKey, _tab);
         base.OnSaveInstanceState(outState);
     }
 
 #pragma warning disable CS0672, CA1422 // the manifest keeps the classic back button
     public override void OnBackPressed()
     {
-        if (_openId == null) base.OnBackPressed();
-        else
-        {
-            _openId = null;
-            Show();
-        }
+        if (_openId != null) Open(null);
+        else if (_tab != "Videos") SwitchTo("Videos");
+        else base.OnBackPressed();
     }
 #pragma warning restore CS0672, CA1422
 
-    private Project? Open => _data.Projects.FirstOrDefault(p => p.Id == _openId);
+    private TextView? _statusLine;
 
-    private void Show()
+    private void SwitchTo(string tab)
     {
-        _content.RemoveAllViews();
-        if (Open is { } project) ShowProject(project);
-        else ShowList();
+        if (_tab == "Notes") SavePad();
+        HideKeyboard();
+        _tab = tab;
+        _openId = null;
+        _typingIn = null;
+        Redraw();
+        _scroll.ScrollTo(0, 0);
     }
 
-    private void ShowList()
+    private void Open(string? projectId)
     {
-        _content.AddView(Ui.Text(this, "Videos", 28, Ui.Ink, bold: true));
-        _content.AddView(Ui.Label(this, Status()));
-        if (_data.Projects.Count == 0)
-            _content.AddView(Ui.Text(this, _data.Synced == null ? "Sign in to see your videos." : "No projects yet.", 15, Ui.Muted));
+        HideKeyboard();
+        _openId = projectId;
+        _typingIn = null;
+        Redraw();
+        _scroll.ScrollTo(0, 0);
+    }
 
-        foreach (var project in _data.Projects)
+    private void Redraw()
+    {
+        _content.RemoveAllViews();
+        for (var i = 0; i < _tabs.Count; i++)
         {
-            var card = Ui.CardBox(this);
-            card.AddView(Ui.Text(this, project.Name, 18, Ui.Ink, bold: true));
-            card.AddView(Ui.Text(this, $"{project.CompletionPercentText} complete", 13, Ui.Muted));
-            card.AddView(Ui.Progress(this, project.Completion));
-            if (project.NextIncompleteGoal() is { } next)
-                card.AddView(Ui.Text(this, $"Up next: {next.Name}", 15, Ui.Accent));
-            card.Clickable = true;
-            card.Click += (_, _) =>
-            {
-                _openId = project.Id;
-                Show();
-            };
-            _content.AddView(card);
+            var on = _tabs[i].Text == _tab;
+            _tabs[i].SetTextColor(on ? Ui.Accent : Ui.Muted);
         }
+
+        if (_tab == "Tasks") ShowTasks();
+        else if (_tab == "Notes") ShowNotes();
+        else if (_data.Projects.FirstOrDefault(p => p.Id == _openId) is { } project) ShowProject(project);
+        else ShowVideos();
+
+        _statusLine = Ui.Text(this, Status(), 12, Ui.Muted);
+        _statusLine.SetPadding(0, Ui.Dp(this, 20), 0, Ui.Dp(this, 8));
+        _content.AddView(_statusLine);
     }
 
     private string Status()
@@ -192,102 +220,6 @@ public class MainActivity : Activity
             : _data.Synced is { } when ? $"Synced {when:MMM d, h:mm tt}" : "Not connected";
         if (_data.Waiting > 0) state += $" · {_data.Waiting} waiting to send";
         return $"{state} · v{Updater.Current(this)}";
-    }
-
-    private void ShowProject(Project project)
-    {
-        var back = Ui.Text(this, "‹  Videos", 16, Ui.Accent);
-        back.SetPadding(0, Ui.Dp(this, 8), 0, Ui.Dp(this, 12));
-        back.Click += (_, _) =>
-        {
-            _openId = null;
-            Show();
-        };
-        _content.AddView(back);
-        _content.AddView(Ui.Text(this, project.Name, 24, Ui.Ink, bold: true));
-        _content.AddView(Ui.Text(this, $"{project.CompletionPercentText} complete", 14, Ui.Muted));
-        _content.AddView(Ui.Progress(this, project.Completion));
-
-        _content.AddView(Ui.Label(this, "GOALS"));
-        foreach (var goal in project.Goals) AddGoalRow(goal, 0);
-
-        _content.AddView(Ui.Label(this, "NOTES"));
-        if (project.Notes.Count == 0) _content.AddView(Ui.Text(this, "No notes yet.", 14, Ui.Muted));
-        foreach (var note in project.Notes.OrderByDescending(n => n.Timestamp))
-        {
-            var card = Ui.CardBox(this);
-            card.AddView(Ui.Text(this, note.Text, 15, Ui.Ink));
-            card.AddView(Ui.Text(this, note.Timestamp.ToString("MMM d, h:mm tt"), 12, Ui.Muted));
-            _content.AddView(card);
-        }
-    }
-
-    // A goal with sub-goals is a heading; its progress comes from them.
-    private void AddGoalRow(Goal goal, int depth)
-    {
-        View row;
-        if (goal.SubGoals.Count > 0)
-            row = Ui.Text(this, goal.Name, 16, Ui.Ink, bold: true);
-        else
-        {
-            var box = new CheckBox(this) { Text = goal.Name, TextSize = 16, Checked = goal.IsComplete };
-            box.SetTextColor(Ui.Ink);
-            box.SetMinHeight(Ui.Dp(this, 48));
-            box.CheckedChange += (_, e) =>
-            {
-                var change = new PhoneChange { Kind = PhoneChange.Tick, ProjectId = _openId!, GoalId = goal.Id, Done = e.IsChecked };
-                box.Post(() => Change(change));
-            };
-            row = box;
-        }
-        row.SetPadding(row.PaddingLeft, Ui.Dp(this, 6), 0, Ui.Dp(this, 6));
-        _content.AddView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
-        {
-            LeftMargin = Ui.Dp(this, depth * 24)
-        });
-        foreach (var sub in goal.SubGoals) AddGoalRow(sub, depth + 1);
-    }
-
-    // Type it, say which video, and whether it's a note or a goal.
-    private void Capture()
-    {
-        if (_data.Projects.Count == 0) return;
-        var projects = _data.Projects.ToList(); // a sync may swap the list while the box is open
-
-        var box = Ui.Column(this);
-        var pad = Ui.Dp(this, 20);
-        box.SetPadding(pad, pad / 2, pad, 0);
-
-        var text = new EditText(this) { Hint = "What's the idea?" };
-        box.AddView(text);
-
-        var videos = new Spinner(this)
-        {
-            Adapter = new ArrayAdapter<string>(this, Android.Resource.Layout.SimpleSpinnerDropDownItem,
-                projects.Select(p => p.Name).ToArray())
-        };
-        videos.SetSelection(Math.Max(0, projects.FindIndex(p => p.Id == _openId)));
-        box.AddView(videos);
-
-        var asGoal = new CheckBox(this) { Text = "Add as a goal (otherwise a note)" };
-        box.AddView(asGoal);
-
-        var dialog = new AlertDialog.Builder(this, Android.Resource.Style.ThemeDeviceDefaultDialogAlert)
-            .SetTitle("Add an idea")!
-            .SetView(box)!
-            .SetNegativeButton("Cancel", (_, _) => { })!
-            .SetPositiveButton("Add", (_, _) =>
-            {
-                var idea = text.Text?.Trim();
-                if (string.IsNullOrEmpty(idea)) return;
-                var project = projects[videos.SelectedItemPosition];
-                Toast.MakeText(this, $"Added to {project.Name}", ToastLength.Short)!.Show();
-                Change(new PhoneChange { Kind = asGoal.Checked ? PhoneChange.NewGoal : PhoneChange.Note, ProjectId = project.Id, Text = idea });
-            })!
-            .Create()!;
-        dialog.Window!.SetSoftInputMode(SoftInput.StateVisible);
-        dialog.Show();
-        text.RequestFocus();
     }
 
     private async Task InstallUpdate()

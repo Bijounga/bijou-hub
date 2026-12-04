@@ -32,6 +32,12 @@ public partial class NotesWidgetWindow : Window
         Top = workArea.Top + 200;
     }
 
+    // The file changed under the pad (a phone edit): show it, unless something typed here isn't saved yet.
+    public void ReloadIfClean()
+    {
+        if (!_dirty && _store.LastWriteUtc > _seen) Load();
+    }
+
     private void Load()
     {
         _loading = true;

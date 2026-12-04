@@ -6,7 +6,7 @@ using BijouHub.Services;
 
 namespace BijouHub.Droid;
 
-// The few Drive calls the phone needs, all inside the BijouHub folder: read projects.json, and add to
+// The few Drive calls the phone needs, all inside the BijouHub folder: read its files, and add to
 // and read the phone-inbox. It never writes or deletes anything else.
 public class Drive(string token, string folderName)
 {
@@ -67,6 +67,13 @@ public class Drive(string token, string folderName)
     }
 
     private static StringContent Json(object value) => new(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json");
+
+    // A file in the BijouHub folder that may not exist yet (the notepad, the channels).
+    public async Task<string?> ReadOptionalAsync(string name)
+    {
+        var found = await FindAsync($"name='{name}' and '{await FolderAsync()}' in parents");
+        return found.Count == 0 ? null : await DownloadAsync(found[0]);
+    }
 
     public async Task<string> ReadProjectsAsync()
     {

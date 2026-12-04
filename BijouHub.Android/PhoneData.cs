@@ -1,22 +1,36 @@
 using System.Text.Json;
 using BijouHub.Models;
 using BijouHub.Services;
+using BijouHub.Services.GoogleTasks;
 
 namespace BijouHub.Droid;
 
-// What the phone knows: the last copy of the projects read from Drive, the changes a computer hasn't
-// taken in yet, and the ones still waiting to be sent. The screens show all three folded together, so
-// an idea is there the moment it's added, with or without signal. Kept apart from the screens so
-// widgets can use it without the app being open.
+// A task added or ticked on the phone, waiting to reach Google Tasks.
+public class TaskChange
+{
+    public DailyGoal Task { get; set; } = new();
+    public bool IsNew { get; set; }
+}
+
+// What the phone knows: the last copy read from Drive and Google Tasks, and what has been done here
+// that isn't there yet. The screens show them folded together, so an idea is there the moment it's
+// added, with or without signal. Kept apart from the screens so widgets can use it without the app
+// being open.
 public class PhoneData
 {
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+
     private readonly string _cacheFile = Path.Combine(DataPaths.LocalDir, "cache.json");
 
     private class Cache
     {
         public string? Projects { get; set; }
+        public string? Channels { get; set; }
+        public string Pad { get; set; } = "";
+        public List<DailyGoal> Tasks { get; set; } = new();
         public List<PhoneChange> Sent { get; set; } = new();
         public List<PhoneChange> Outbox { get; set; } = new();
+        public List<TaskChange> TaskOutbox { get; set; } = new();
         public DateTime? Synced { get; set; }
     }
 
@@ -24,8 +38,11 @@ public class PhoneData
     private readonly SemaphoreSlim _syncing = new(1);
 
     public List<Project> Projects { get; private set; } = new();
+    public List<Channel> Channels { get; private set; } = new();
+    public string Pad { get; private set; } = "";
+    public List<DailyGoal> Tasks { get; private set; } = new();
     public DateTime? Synced => _cache.Synced;
-    public int Waiting => _cache.Outbox.Count;
+    public int Waiting => _cache.Outbox.Count + _cache.TaskOutbox.Count;
 
     public PhoneData()
     {
@@ -42,22 +59,55 @@ public class PhoneData
 
     private void Save() => AtomicFile.WriteAllText(_cacheFile, JsonSerializer.Serialize(_cache));
 
+    private static List<T> Read<T>(string? json) => json == null ? new List<T>() : JsonSerializer.Deserialize<List<T>>(json) ?? new List<T>();
+
     private void Rebuild()
     {
-        Projects = _cache.Projects == null ? new List<Project>() : JsonSerializer.Deserialize<List<Project>>(_cache.Projects) ?? new List<Project>();
+        Projects = Read<Project>(_cache.Projects);
+        Channels = Read<Channel>(_cache.Channels);
+        Pad = _cache.Pad;
         foreach (var change in _cache.Sent.Concat(_cache.Outbox).OrderBy(c => c.When))
-            PhoneInbox.Apply(Projects, change);
+        {
+            if (change.Kind == PhoneChange.Pad) Pad = PhoneInbox.MergePad(Pad, change.Base, change.Text ?? "");
+            else PhoneInbox.Apply(Projects, change);
+        }
+
+        Tasks = _cache.Tasks.ToList();
+        foreach (var change in _cache.TaskOutbox)
+        {
+            var at = Tasks.FindIndex(t => t.StableKey == change.Task.StableKey);
+            if (at >= 0) Tasks[at] = change.Task;
+            else Tasks.Add(change.Task);
+        }
     }
 
     public void Add(PhoneChange change)
     {
         _cache.Outbox.Add(change);
         Save();
-        PhoneInbox.Apply(Projects, change);
+        Rebuild();
     }
 
-    // Sends what's waiting, then reads what the computers have.
-    public async Task SyncAsync(Drive drive)
+    public void AddTask(DailyGoal task)
+    {
+        _cache.TaskOutbox.Add(new TaskChange { Task = task, IsNew = true });
+        Save();
+        Rebuild();
+    }
+
+    public void TickTask(DailyGoal task, bool done)
+    {
+        task.Done = done;
+        // Not on Google yet: the waiting "add" carries the tick with it.
+        var waiting = _cache.TaskOutbox.FirstOrDefault(c => c.Task.StableKey == task.StableKey);
+        if (waiting != null) waiting.Task = task;
+        else _cache.TaskOutbox.Add(new TaskChange { Task = task });
+        Save();
+        Rebuild();
+    }
+
+    // Sends what's waiting, then reads what the computers and Google have.
+    public async Task SyncAsync(Drive drive, string token)
     {
         await _syncing.WaitAsync();
         try
@@ -70,11 +120,34 @@ public class PhoneData
                 Save();
             }
 
-            // The inbox before the projects: a computer saves projects.json before it deletes the inbox file.
+            // The inbox before the files it feeds: a computer saves them before it deletes the inbox file.
             var sent = await drive.ReadInboxAsync();
             var projects = await drive.ReadProjectsAsync();
+            var channels = await drive.ReadOptionalAsync("channels.json");
+            var pad = await drive.ReadOptionalAsync("notes.txt") ?? "";
             _cache.Sent = sent;
             _cache.Projects = projects;
+            _cache.Channels = channels;
+            _cache.Pad = pad;
+            Save();
+            Rebuild();
+
+            // Google Tasks last: if it fails, the videos and notes are already up to date.
+            var client = new GoogleTasksClient(Http, _ => Task.FromResult(token), () => { });
+            var google = new GoogleGoalsSync(client);
+            foreach (var change in _cache.TaskOutbox.ToList())
+            {
+                var task = change.Task;
+                var done = task.Done;
+                if (change.IsNew && task.TaskId == null) await google.CreateAsync(task);
+                else if (task.TaskId != null && task.ListId != null) await client.UpdateTaskAsync(task.ListId, task.TaskId, completed: done);
+                // Ticked again while it was on its way: it stays waiting, as a tick.
+                if (task.Done == done) _cache.TaskOutbox.Remove(change);
+                else change.IsNew = false;
+                Save();
+            }
+
+            _cache.Tasks = await google.FetchAsync(Projects.Select(p => (p.Id, p.Name)).ToList());
             _cache.Synced = DateTime.Now;
             Save();
             Rebuild();

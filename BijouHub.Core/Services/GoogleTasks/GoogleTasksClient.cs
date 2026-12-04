@@ -16,12 +16,20 @@ public sealed class GoogleTasksClient
         (Environment.GetEnvironmentVariable("BIJOUHUB_GTASKS_BASE") ?? "https://tasks.googleapis.com/tasks/v1").TrimEnd('/');
 
     private readonly HttpClient _http;
-    private readonly GoogleAuth _auth;
+    private readonly Func<CancellationToken, Task<string>> _token;
+    private readonly Action _expired;
 
     public GoogleTasksClient(HttpClient http, GoogleAuth auth)
+        : this(http, auth.GetAccessTokenAsync, auth.InvalidateAccessToken)
+    {
+    }
+
+    // The phone gets its tokens its own way.
+    public GoogleTasksClient(HttpClient http, Func<CancellationToken, Task<string>> token, Action expired)
     {
         _http = http;
-        _auth = auth;
+        _token = token;
+        _expired = expired;
     }
 
     public sealed record TaskList(string Id, string Title);
@@ -127,7 +135,7 @@ public sealed class GoogleTasksClient
         for (var attempt = 0; ; attempt++)
         {
             using var request = new HttpRequestMessage(method, BaseUrl + path);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await _auth.GetAccessTokenAsync(cancel));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await _token(cancel));
             if (body != null)
                 request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
 
@@ -144,7 +152,7 @@ public sealed class GoogleTasksClient
             using var response = sent;
             if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0)
             {
-                _auth.InvalidateAccessToken(); // expired early or revoked — refresh once and retry
+                _expired(); // expired early or revoked — refresh once and retry
                 continue;
             }
 

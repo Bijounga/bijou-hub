@@ -12,9 +12,10 @@ public static class SignIn
 {
     public const int RequestCode = 41;
     private const string DriveScope = "https://www.googleapis.com/auth/drive";
+    private const string TasksScope = "https://www.googleapis.com/auth/tasks";
 
     private static AuthorizationRequest Request() =>
-        AuthorizationRequest.InvokeBuilder().SetRequestedScopes(new List<Scope> { new(DriveScope) })!.Build()!;
+        AuthorizationRequest.InvokeBuilder().SetRequestedScopes(new List<Scope> { new(DriveScope), new(TasksScope) })!.Build()!;
 
     // The token, or null when Google needs to ask the user first. With `ask`, shows that screen, and
     // the answer arrives in the activity's OnActivityResult.

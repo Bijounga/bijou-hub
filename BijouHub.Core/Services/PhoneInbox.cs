@@ -4,18 +4,22 @@ using BijouHub.Models;
 
 namespace BijouHub.Services;
 
-// One thing done on the phone: a note or goal added to a project, or a goal ticked.
+// One thing done on the phone: a line for a project's notes, a goal added or ticked, or the notepad edited.
 public class PhoneChange
 {
     public const string Note = "note";
     public const string NewGoal = "goal";
     public const string Tick = "tick";
+    public const string Pad = "pad";
 
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Kind { get; set; } = Note;
     public string ProjectId { get; set; } = "";
     public string? GoalId { get; set; }
     public string? Text { get; set; }
+
+    // Notepad edits: the notepad as the phone saw it before editing.
+    public string? Base { get; set; }
     public bool Done { get; set; }
     public DateTime When { get; set; } = DateTime.Now;
 }
@@ -29,7 +33,8 @@ public static class PhoneInbox
     public const string FolderName = "phone-inbox";
 
     // False when its project (or goal) isn't there, so the change is kept for later.
-    public static bool Apply(IEnumerable<Project> projects, PhoneChange change)
+    // `appendNote` adds a line to a project's own notes (Windows keeps them formatted).
+    public static bool Apply(IEnumerable<Project> projects, PhoneChange change, Action<Project, string>? appendNote = null)
     {
         var project = projects.FirstOrDefault(p => p.Id == change.ProjectId);
         if (project == null) return false;
@@ -38,8 +43,8 @@ public static class PhoneInbox
         switch (change.Kind)
         {
             case PhoneChange.Note:
-                if (text.Length > 0 && !project.Notes.Any(n => n.Timestamp == change.When && n.Text == text))
-                    project.Notes.Add(new ProjectNote { Timestamp = change.When, Text = text });
+                if (text.Length > 0 && !Lines(project.NotesPlainText).Contains(text))
+                    (appendNote ?? AppendPlain)(project, text);
                 return true;
 
             case PhoneChange.NewGoal:
@@ -58,9 +63,37 @@ public static class PhoneInbox
         }
     }
 
+    public static void AppendPlain(Project project, string line)
+    {
+        var notes = (project.NotesPlainText ?? "").TrimEnd('\r', '\n');
+        project.NotesPlainText = notes.Length == 0 ? line : notes + "\n" + line;
+        project.FreeformNotesXaml = null; // as when the Mac edits them: the plain text is the newer one
+    }
+
+    // The notepad after a phone edit. If nobody else touched it, it becomes what the phone wrote;
+    // otherwise both are kept, the phone's below.
+    public static string MergePad(string current, string? seen, string edited)
+    {
+        var (now, was, mine) = (Clean(current), Clean(seen), Clean(edited));
+        if (now == was) return mine;
+        if (mine.Length == 0 || HasLines(now, mine)) return now;
+        // Only added to the end on the phone: just the addition goes on, not the whole pad again.
+        if (mine.StartsWith(was + "\n", StringComparison.Ordinal)) mine = mine[was.Length..].Trim('\n');
+        if (mine.Length == 0 || HasLines(now, mine)) return now;
+        return now.Length == 0 ? mine : now + "\n\n" + mine;
+    }
+
+    // Whole lines only: "milk" isn't already there just because "oat milk" is.
+    private static bool HasLines(string text, string block) => $"\n{text}\n".Contains($"\n{block}\n");
+
+    private static string Clean(string? text) => (text ?? "").Replace("\r\n", "\n").TrimEnd();
+
+    private static IEnumerable<string> Lines(string? text) => Clean(text).Split('\n').Select(l => l.Trim());
+
     // Folds the waiting files into the projects. `save` runs before any file is deleted, so a change
     // is never only in memory. Returns the projects that changed.
-    public static List<Project> TakeFrom(string syncFolder, IReadOnlyCollection<Project> projects, Action save)
+    public static List<Project> TakeFrom(string syncFolder, IReadOnlyCollection<Project> projects, Action save,
+        Action<Project, string>? appendNote = null)
     {
         var folder = Path.Combine(syncFolder, FolderName);
         if (!Directory.Exists(folder)) return new List<Project>();
@@ -84,7 +117,15 @@ public static class PhoneInbox
         var changed = new List<Project>();
         foreach (var (file, change) in waiting.OrderBy(w => w.Change.When))
         {
-            if (!Apply(projects, change)) continue;
+            if (change.Kind == PhoneChange.Pad)
+            {
+                var pad = Path.Combine(syncFolder, "notes.txt");
+                var current = File.Exists(pad) ? File.ReadAllText(pad) : "";
+                AtomicFile.WriteAllText(pad, MergePad(current, change.Base, change.Text ?? ""));
+                taken.Add(file);
+                continue;
+            }
+            if (!Apply(projects, change, appendNote)) continue;
             taken.Add(file);
             var project = projects.First(p => p.Id == change.ProjectId);
             if (!changed.Contains(project)) changed.Add(project);
