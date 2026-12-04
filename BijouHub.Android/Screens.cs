@@ -156,6 +156,36 @@ public partial class MainActivity
         var list = Ui.Column(this);
         foreach (var task in shown) list.AddView(DragRow(list, task));
         _content.AddView(list, Ui.Wide(this));
+        ShowCompletedToday();
+    }
+
+    private bool _showCompleted;
+
+    // What was ticked off today, folded away. Unticking brings a task back.
+    private void ShowCompletedToday()
+    {
+        var done = _data.Tasks
+            .Where(t => t.Done && t.CompletedAt?.Date == DateTime.Today && (_scope == "*" || GoogleGoalsSync.GroupOf(t) == _scope))
+            .OrderByDescending(t => t.CompletedAt)
+            .ToList();
+        if (done.Count == 0) return;
+
+        var toggle = Ui.Text(this, $"{(_showCompleted ? "▾" : "▸")}  Completed today  {done.Count}", 15, Ui.Muted);
+        toggle.SetPadding(0, Ui.Dp(this, 16), 0, Ui.Dp(this, 12));
+        toggle.Click += (_, _) =>
+        {
+            _showCompleted = !_showCompleted;
+            Redraw();
+        };
+        _content.AddView(toggle, Ui.Wide(this));
+        if (!_showCompleted) return;
+
+        foreach (var task in done)
+        {
+            var row = TaskRow(task, showProject: true);
+            row.Alpha = 0.6f;
+            _content.AddView(row);
+        }
     }
 
     private bool _dragging;
