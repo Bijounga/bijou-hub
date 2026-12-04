@@ -86,6 +86,7 @@ public partial class MainWindow
                 _dailyGoals.Add(goal);
             }
             TakePlannedGoals();
+            ApplyTaskOrder();
             DailyNotesBox.Text = _today.Notes ?? "";
             _dayView = DayView.Today; // a new day opens on today
         }
@@ -440,7 +441,27 @@ public partial class MainWindow
         var index = _dailyGoals.IndexOf(target) + (below ? 1 : 0);
         _dailyGoals.Insert(Math.Clamp(index, 0, _dailyGoals.Count), dragged);
         PinStarredGoals();
+        SaveTaskOrder();
         SaveDailyPlan();
+    }
+
+    private void SaveTaskOrder()
+    {
+        try { TaskOrder.Save(DataPaths.SyncDir, _dailyGoals.Select(g => g.StableKey).ToList()); }
+        catch (Exception e) { ErrorLog.Write("Couldn't save the task order: " + e.Message); }
+    }
+
+    // Puts the list in the order it was last dragged into, here or on the phone.
+    private void ApplyTaskOrder()
+    {
+        var order = TaskOrder.Load(DataPaths.SyncDir);
+        if (order.Count == 0) return;
+        var desired = TaskOrder.Sort(_dailyGoals, g => g.StableKey, order).OrderBy(g => g.Starred ? 0 : 1).ToList();
+        for (var i = 0; i < desired.Count; i++)
+        {
+            var current = _dailyGoals.IndexOf(desired[i]);
+            if (current != i) _dailyGoals.Move(current, i);
+        }
     }
 
     // ---------- Notes for the day ----------

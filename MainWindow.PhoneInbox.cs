@@ -26,6 +26,7 @@ public partial class MainWindow
 
             var changed = PhoneInbox.TakeFrom(DataPaths.SyncDir, _projects, () => _projectStore.Save(_projects), AppendRichNote);
             _notesWidget?.ReloadIfClean();
+            ShowPhoneTaskOrder();
             if (changed.Count == 0) return;
             if (editing != null && changed.Contains(editing)) LoadFreeformNotes(editing);
 
@@ -38,6 +39,26 @@ public partial class MainWindow
         {
             ErrorLog.Write("Couldn't take in changes from the phone: " + e.Message);
         }
+    }
+
+    // Tasks dragged on the phone move here too.
+    private void ShowPhoneTaskOrder()
+    {
+        if (_today == null) return;
+        _applyingRemote = true;
+        try
+        {
+            ApplyTaskOrder();
+            PinStarredGoals();
+        }
+        finally
+        {
+            _applyingRemote = false;
+        }
+        SaveDailyPlan();
+        RefreshGoalScope();
+        RefreshSessionTaskPickers();
+        RefreshTasksPopout();
     }
 
     // A line from the phone at the end of a project's own notes, keeping their formatting.

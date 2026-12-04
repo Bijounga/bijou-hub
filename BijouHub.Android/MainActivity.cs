@@ -105,7 +105,8 @@ public partial class MainActivity : Activity
             await _data.SyncAsync(new Drive(_token!, "BijouHub"), _token!);
             SetStatus("");
             // Not under someone in the notepad: only when there's something else to show, and nothing typed.
-            if (_tab != "Notes" || (!_drafts.ContainsKey("pad") && _data.Pad != _padSeen)) Redraw();
+            // Not under a task being dragged either: letting go redraws.
+            if (!_dragging && (_tab != "Notes" || (!_drafts.ContainsKey("pad") && _data.Pad != _padSeen))) Redraw();
         }
         catch (Exception e)
         {

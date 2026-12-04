@@ -28,6 +28,7 @@ public class PhoneData
         public string? Channels { get; set; }
         public string Pad { get; set; } = "";
         public List<DailyGoal> Tasks { get; set; } = new();
+        public string? Order { get; set; }
         public List<PhoneChange> Sent { get; set; } = new();
         public List<PhoneChange> Outbox { get; set; } = new();
         public List<TaskChange> TaskOutbox { get; set; } = new();
@@ -66,9 +67,11 @@ public class PhoneData
         Projects = Read<Project>(_cache.Projects);
         Channels = Read<Channel>(_cache.Channels);
         Pad = _cache.Pad;
+        var order = TaskOrder.Parse(_cache.Order);
         foreach (var change in _cache.Sent.Concat(_cache.Outbox).OrderBy(c => c.When))
         {
-            if (change.Kind == PhoneChange.Pad) Pad = PhoneInbox.MergePad(Pad, change.Base, change.Text ?? "");
+            if (change.Kind == PhoneChange.Order) order = TaskOrder.Merge(order, change.Keys ?? new List<string>());
+            else if (change.Kind == PhoneChange.Pad) Pad = PhoneInbox.MergePad(Pad, change.Base, change.Text ?? "");
             else PhoneInbox.Apply(Projects, change);
         }
 
@@ -79,6 +82,8 @@ public class PhoneData
             if (at >= 0) Tasks[at] = change.Task;
             else Tasks.Add(change.Task);
         }
+        // Starred above the rest, as on the computers.
+        Tasks = TaskOrder.Sort(Tasks, t => t.StableKey, order).OrderBy(t => t.Starred ? 0 : 1).ToList();
     }
 
     public void Add(PhoneChange change)
@@ -95,6 +100,18 @@ public class PhoneData
         Rebuild();
     }
 
+    public void Reorder(List<string> keys) => Add(new PhoneChange { Kind = PhoneChange.Order, Keys = keys });
+
+    // A task made here is known by its own id until Google gives it one.
+    private void Rename(string from, string to)
+    {
+        foreach (var keys in _cache.Outbox.Where(c => c.Keys != null).Select(c => c.Keys!))
+        {
+            var at = keys.IndexOf(from);
+            if (at >= 0) keys[at] = to;
+        }
+    }
+
     public void TickTask(DailyGoal task, bool done)
     {
         task.Done = done;
@@ -106,29 +123,35 @@ public class PhoneData
         Rebuild();
     }
 
+    private async Task SendAsync(Drive drive, PhoneChange change)
+    {
+        await drive.SendAsync(change);
+        _cache.Outbox.Remove(change);
+        _cache.Sent.Add(change);
+        Save();
+    }
+
     // Sends what's waiting, then reads what the computers and Google have.
     public async Task SyncAsync(Drive drive, string token)
     {
         await _syncing.WaitAsync();
         try
         {
-            foreach (var change in _cache.Outbox.ToList())
-            {
-                await drive.SendAsync(change);
-                _cache.Outbox.Remove(change);
-                _cache.Sent.Add(change);
-                Save();
-            }
+            // A new order waits until the tasks it names are on Google, under the names the computers know.
+            foreach (var change in _cache.Outbox.Where(c => c.Kind != PhoneChange.Order).ToList())
+                await SendAsync(drive, change);
 
             // The inbox before the files it feeds: a computer saves them before it deletes the inbox file.
             var sent = await drive.ReadInboxAsync();
             var projects = await drive.ReadProjectsAsync();
             var channels = await drive.ReadOptionalAsync("channels.json");
             var pad = await drive.ReadOptionalAsync("notes.txt") ?? "";
+            var order = await drive.ReadOptionalAsync(TaskOrder.FileName);
             _cache.Sent = sent;
             _cache.Projects = projects;
             _cache.Channels = channels;
             _cache.Pad = pad;
+            _cache.Order = order;
             Save();
             Rebuild();
 
@@ -139,13 +162,20 @@ public class PhoneData
             {
                 var task = change.Task;
                 var done = task.Done;
-                if (change.IsNew && task.TaskId == null) await google.CreateAsync(task);
+                if (change.IsNew && task.TaskId == null)
+                {
+                    await google.CreateAsync(task);
+                    Rename(task.Id, task.TaskId!);
+                }
                 else if (task.TaskId != null && task.ListId != null) await client.UpdateTaskAsync(task.ListId, task.TaskId, completed: done);
                 // Ticked again while it was on its way: it stays waiting, as a tick.
                 if (task.Done == done) _cache.TaskOutbox.Remove(change);
                 else change.IsNew = false;
                 Save();
             }
+
+            foreach (var change in _cache.Outbox.Where(c => c.Kind == PhoneChange.Order).ToList())
+                await SendAsync(drive, change);
 
             _cache.Tasks = await google.FetchAsync(Projects.Select(p => (p.Id, p.Name)).ToList());
             _cache.Synced = DateTime.Now;

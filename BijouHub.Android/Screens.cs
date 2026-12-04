@@ -153,13 +153,95 @@ public partial class MainActivity
 
         var shown = open.Where(t => _scope == "*" || GoogleGoalsSync.GroupOf(t) == _scope).ToList();
         if (shown.Count == 0) _content.AddView(Ui.Text(this, "Nothing left here.", 14, Ui.Muted));
-        foreach (var task in shown) _content.AddView(TaskRow(task, showProject: true));
+        var list = Ui.Column(this);
+        foreach (var task in shown) list.AddView(DragRow(list, task));
+        _content.AddView(list, Ui.Wide(this));
+    }
+
+    private bool _dragging;
+
+    // A task with a handle on the right: hold it and slide up or down to move the task.
+    private View DragRow(LinearLayout list, DailyGoal task)
+    {
+        var row = new LinearLayout(this) { Orientation = Orientation.Horizontal, Tag = task.StableKey };
+        row.SetBackgroundColor(Ui.Back); // so it covers the others while it's held
+        row.AddView(TaskRow(task, showProject: true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+
+        var handle = Ui.Text(this, "≡", 24, Ui.Muted);
+        handle.Gravity = GravityFlags.Center;
+        handle.ContentDescription = "Move " + task.Text;
+        row.AddView(handle, new LinearLayout.LayoutParams(Ui.Dp(this, 48), ViewGroup.LayoutParams.MatchParent));
+
+        float start = 0;
+        handle.Touch += (_, e) =>
+        {
+            e.Handled = true;
+            var y = e.Event!.RawY;
+            switch (e.Event.Action)
+            {
+                case MotionEventActions.Down:
+                    _dragging = true;
+                    start = y;
+                    handle.Parent!.RequestDisallowInterceptTouchEvent(true); // the page mustn't scroll instead
+                    row.TranslationZ = Ui.Dp(this, 4);
+                    break;
+                case MotionEventActions.Move:
+                    // Near an edge the page scrolls along, and the row stays under the finger.
+                    var screen = new int[2];
+                    _scroll.GetLocationOnScreen(screen);
+                    var edge = Ui.Dp(this, 56);
+                    var step = y < screen[1] + edge ? -Ui.Dp(this, 8) : y > screen[1] + _scroll.Height - edge ? Ui.Dp(this, 8) : 0;
+                    if (step != 0)
+                    {
+                        var before = _scroll.ScrollY;
+                        _scroll.ScrollBy(0, step);
+                        start -= _scroll.ScrollY - before;
+                    }
+                    // Past the middle of a neighbour: they swap. The neighbour is the one re-added, since
+                    // taking the held row out would drop the touch.
+                    var at = list.IndexOfChild(row);
+                    var moved = y - start;
+                    if (moved > 0 && at < list.ChildCount - 1 && list.GetChildAt(at + 1) is { } below && moved > below.Height / 2f)
+                    {
+                        list.RemoveView(below);
+                        list.AddView(below, at);
+                        start += below.Height;
+                    }
+                    else if (moved < 0 && at > 0 && list.GetChildAt(at - 1) is { } above && -moved > above.Height / 2f)
+                    {
+                        list.RemoveView(above);
+                        list.AddView(above, at);
+                        start -= above.Height;
+                    }
+                    row.TranslationY = y - start;
+                    break;
+                case MotionEventActions.Up:
+                case MotionEventActions.Cancel:
+                    _dragging = false;
+                    row.TranslationY = 0;
+                    row.TranslationZ = 0;
+                    var keys = Enumerable.Range(0, list.ChildCount).Select(i => list.GetChildAt(i)!.Tag!.ToString()).ToList();
+                    // After this touch is over: rebuilding the screen from inside it crashes Android.
+                    _content.Post(() =>
+                    {
+                        var was = OpenTasks().Select(t => t.StableKey).Where(keys.Contains);
+                        if (!keys.SequenceEqual(was))
+                        {
+                            _data.Reorder(keys);
+                            _ = Sync(ask: false);
+                        }
+                        Redraw(); // starred ones go back above the rest
+                    });
+                    break;
+            }
+        };
+        return row;
     }
 
     private View TaskRow(DailyGoal task, bool showProject)
     {
         var column = Ui.Column(this);
-        column.AddView(Check(task.Text, task.Done, done =>
+        column.AddView(Check((task.Starred ? "★ " : "") + task.Text, task.Done, done =>
         {
             _data.TickTask(task, done);
             Redraw();

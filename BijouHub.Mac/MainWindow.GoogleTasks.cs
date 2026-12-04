@@ -146,6 +146,7 @@ public partial class MainWindow
                 remote.PropertyChanged += DailyGoal_PropertyChanged;
                 _dailyGoals.Add(remote);
             }
+            ApplyTaskOrder();
             PinStarredGoals();
         }
         finally

@@ -1,3 +1,4 @@
+using System.IO;
 using BijouHub.Services;
 
 namespace BijouHub.Mac;
@@ -12,7 +13,11 @@ public partial class MainWindow
 
         try
         {
+            var inbox = Path.Combine(DataPaths.SyncDir, PhoneInbox.FolderName);
+            if (!Directory.Exists(inbox) || !Directory.EnumerateFiles(inbox, "*.json").Any()) return;
+
             var changed = PhoneInbox.TakeFrom(DataPaths.SyncDir, _projects, () => _projectStore.Save(_projects.ToList()));
+            ShowPhoneTaskOrder();
             if (changed.Count == 0) return;
 
             _boardBuiltAt = DateTime.MinValue;
@@ -24,5 +29,24 @@ public partial class MainWindow
         {
             ErrorLog.Write("Couldn't take in changes from the phone: " + e.Message);
         }
+    }
+
+    // Tasks dragged on the phone move here too.
+    private void ShowPhoneTaskOrder()
+    {
+        if (_today == null) return;
+        _applyingRemote = true;
+        try
+        {
+            ApplyTaskOrder();
+            PinStarredGoals();
+        }
+        finally
+        {
+            _applyingRemote = false;
+        }
+        SaveDailyPlan();
+        RefreshSessionTaskPickers();
+        RefreshTasksPopout();
     }
 }

@@ -4,13 +4,15 @@ using BijouHub.Models;
 
 namespace BijouHub.Services;
 
-// One thing done on the phone: a line for a project's notes, a goal added or ticked, or the notepad edited.
+// One thing done on the phone: a line for a project's notes, a goal added or ticked, the notepad edited, or tasks dragged
+// into a new order.
 public class PhoneChange
 {
     public const string Note = "note";
     public const string NewGoal = "goal";
     public const string Tick = "tick";
     public const string Pad = "pad";
+    public const string Order = "order";
 
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Kind { get; set; } = Note;
@@ -20,6 +22,9 @@ public class PhoneChange
 
     // Notepad edits: the notepad as the phone saw it before editing.
     public string? Base { get; set; }
+
+    // Task order: DailyGoal.StableKey of the tasks, as arranged.
+    public List<string>? Keys { get; set; }
     public bool Done { get; set; }
     public DateTime When { get; set; } = DateTime.Now;
 }
@@ -122,6 +127,12 @@ public static class PhoneInbox
                 var pad = Path.Combine(syncFolder, "notes.txt");
                 var current = File.Exists(pad) ? File.ReadAllText(pad) : "";
                 AtomicFile.WriteAllText(pad, MergePad(current, change.Base, change.Text ?? ""));
+                taken.Add(file);
+                continue;
+            }
+            if (change.Kind == PhoneChange.Order)
+            {
+                TaskOrder.Save(syncFolder, change.Keys ?? new List<string>());
                 taken.Add(file);
                 continue;
             }

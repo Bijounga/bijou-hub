@@ -1797,7 +1797,10 @@ public partial class MainWindow : Window
         {
             if (_loadingDailyPlan || _applyingRemote) return;
             if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Move && !_reorderingGoals)
+            {
                 PinStarredGoals();
+                SaveTaskOrder(); // dragged by hand
+            }
             SaveDailyPlan();
             RefreshSessionTaskPickers();
             RefreshTasksPopout();
@@ -1838,6 +1841,7 @@ public partial class MainWindow : Window
                 _dailyGoals.Add(goal);
             }
             TakePlannedGoals();
+            ApplyTaskOrder();
             DailyNotesBox.Text = _today.Notes ?? "";
             _dayView = DayView.Today; // a new day opens on today
         }
@@ -1894,6 +1898,33 @@ public partial class MainWindow : Window
             RefreshTasksPopout();
         }
         if (sender is DailyGoal goal) PushGoalChange(goal, e.PropertyName);
+    }
+
+    private void SaveTaskOrder()
+    {
+        try { TaskOrder.Save(DataPaths.SyncDir, _dailyGoals.Select(g => g.StableKey).ToList()); }
+        catch (Exception e) { ErrorLog.Write("Couldn't save the task order: " + e.Message); }
+    }
+
+    // Puts the list in the order it was last dragged into, here or on the phone.
+    private void ApplyTaskOrder()
+    {
+        var order = TaskOrder.Load(DataPaths.SyncDir);
+        if (order.Count == 0) return;
+        var desired = TaskOrder.Sort(_dailyGoals, g => g.StableKey, order).OrderBy(g => g.Starred ? 0 : 1).ToList();
+        _reorderingGoals = true;
+        try
+        {
+            for (var i = 0; i < desired.Count; i++)
+            {
+                var current = _dailyGoals.IndexOf(desired[i]);
+                if (current != i) _dailyGoals.Move(current, i);
+            }
+        }
+        finally
+        {
+            _reorderingGoals = false;
+        }
     }
 
     // Starred goals sit above the rest; within each group the user's drag order is kept.
