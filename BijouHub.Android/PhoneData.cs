@@ -1,58 +1,87 @@
-using System.Collections.ObjectModel;
+using System.Text.Json;
 using BijouHub.Models;
 using BijouHub.Services;
 
 namespace BijouHub.Droid;
 
-// The videos shown on the phone. Until Google Drive is connected they are made-up samples kept on
-// the phone only. Kept apart from the screens so widgets can use it without the app being open.
+// What the phone knows: the last copy of the projects read from Drive, the changes a computer hasn't
+// taken in yet, and the ones still waiting to be sent. The screens show all three folded together, so
+// an idea is there the moment it's added, with or without signal. Kept apart from the screens so
+// widgets can use it without the app being open.
 public class PhoneData
 {
-    private readonly ProjectStore _store = new();
+    private readonly string _cacheFile = Path.Combine(DataPaths.LocalDir, "cache.json");
 
-    public List<Project> Projects { get; }
+    private class Cache
+    {
+        public string? Projects { get; set; }
+        public List<PhoneChange> Sent { get; set; } = new();
+        public List<PhoneChange> Outbox { get; set; } = new();
+        public DateTime? Synced { get; set; }
+    }
+
+    private readonly Cache _cache;
+    private readonly SemaphoreSlim _syncing = new(1);
+
+    public List<Project> Projects { get; private set; } = new();
+    public DateTime? Synced => _cache.Synced;
+    public int Waiting => _cache.Outbox.Count;
 
     public PhoneData()
     {
-        Projects = _store.Load();
-        if (Projects.Count == 0)
+        try
         {
-            Projects = Samples();
-            Save();
+            _cache = File.Exists(_cacheFile) ? JsonSerializer.Deserialize<Cache>(File.ReadAllText(_cacheFile)) ?? new Cache() : new Cache();
         }
-    }
-
-    public void Save() => _store.Save(Projects);
-
-    public void AddGoal(Project project, string name)
-    {
-        project.Goals.Add(new Goal { Name = name, Weight = 100 });
-        Save();
-    }
-
-    public void AddNote(Project project, string text)
-    {
-        project.Notes.Add(new ProjectNote { Text = text });
-        Save();
-    }
-
-    private static List<Project> Samples() => new()
-    {
-        new Project
+        catch (JsonException)
         {
-            Name = "Sample: Boss Fight Video",
-            Goals = new ObservableCollection<Goal>
+            _cache = new Cache();
+        }
+        Rebuild();
+    }
+
+    private void Save() => AtomicFile.WriteAllText(_cacheFile, JsonSerializer.Serialize(_cache));
+
+    private void Rebuild()
+    {
+        Projects = _cache.Projects == null ? new List<Project>() : JsonSerializer.Deserialize<List<Project>>(_cache.Projects) ?? new List<Project>();
+        foreach (var change in _cache.Sent.Concat(_cache.Outbox).OrderBy(c => c.When))
+            PhoneInbox.Apply(Projects, change);
+    }
+
+    public void Add(PhoneChange change)
+    {
+        _cache.Outbox.Add(change);
+        Save();
+        PhoneInbox.Apply(Projects, change);
+    }
+
+    // Sends what's waiting, then reads what the computers have.
+    public async Task SyncAsync(Drive drive)
+    {
+        await _syncing.WaitAsync();
+        try
+        {
+            foreach (var change in _cache.Outbox.ToList())
             {
-                new() { Name = "Script", Weight = 25, IsComplete = true },
-                new() { Name = "Voiceover", Weight = 25 },
-                new() { Name = "Edit", Weight = 50 }
-            },
-            Notes = new List<ProjectNote> { new() { Text = "Open on the loudest moment of the fight" } }
-        },
-        new Project
-        {
-            Name = "Sample: Horror Playthrough",
-            Goals = new ObservableCollection<Goal> { new() { Name = "Record footage", Weight = 100 } }
+                await drive.SendAsync(change);
+                _cache.Outbox.Remove(change);
+                _cache.Sent.Add(change);
+                Save();
+            }
+
+            // The inbox before the projects: a computer saves projects.json before it deletes the inbox file.
+            var sent = await drive.ReadInboxAsync();
+            var projects = await drive.ReadProjectsAsync();
+            _cache.Sent = sent;
+            _cache.Projects = projects;
+            _cache.Synced = DateTime.Now;
+            Save();
+            Rebuild();
         }
-    };
+        finally
+        {
+            _syncing.Release();
+        }
+    }
 }

@@ -5,6 +5,7 @@ using Android.OS;
 using Android.Views;
 using Android.Widget;
 using BijouHub.Models;
+using BijouHub.Services;
 
 namespace BijouHub.Droid;
 
@@ -22,6 +23,9 @@ public class MainActivity : Activity
     private Button _update = null!;
     private string? _openId;
     private Updater.Release? _release;
+    private string? _token;
+    private string _status = "";
+    private Button _signIn = null!;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -37,6 +41,11 @@ public class MainActivity : Activity
         _update.Visibility = ViewStates.Gone;
         _update.Click += async (_, _) => await InstallUpdate();
         root.AddView(_update, Ui.Wide(this, bottom: 8));
+
+        _signIn = Ui.Button(this, "Sign in with Google", primary: true);
+        _signIn.Visibility = ViewStates.Gone;
+        _signIn.Click += async (_, _) => await Sync(ask: true);
+        root.AddView(_signIn, Ui.Wide(this, bottom: 8));
 
         var scroll = new ScrollView(this);
         _content = Ui.Column(this);
@@ -54,10 +63,75 @@ public class MainActivity : Activity
     protected override async void OnResume()
     {
         base.OnResume();
+        await Sync(ask: false);
         _release = await Updater.CheckAsync(this);
         if (_release == null) return;
         _update.Text = $"Update to {_release.Version}";
         _update.Visibility = ViewStates.Visible;
+    }
+
+    // Asked only when the button is tapped; otherwise it syncs quietly if Google already said yes.
+    private async Task Sync(bool ask)
+    {
+        try
+        {
+            _token = await SignIn.TokenAsync(this, ask);
+            _signIn.Visibility = _token == null ? ViewStates.Visible : ViewStates.Gone;
+            if (_token != null) await Pull();
+        }
+        catch (Exception e)
+        {
+            _signIn.Visibility = _data.Synced == null ? ViewStates.Visible : ViewStates.Gone;
+            Fail(e);
+        }
+    }
+
+    private async Task Pull()
+    {
+        _status = "Syncing…";
+        Show();
+        try
+        {
+            await _data.SyncAsync(new Drive(_token!, "BijouHub"));
+            _status = "";
+            Show();
+        }
+        catch (Exception e)
+        {
+            Fail(e);
+        }
+    }
+
+    private void Fail(Exception e)
+    {
+        Android.Util.Log.Warn("BijouHub", e.ToString());
+        _status = e is HttpRequestException { StatusCode: null } or TaskCanceledException ? "Offline. Your changes will send later." : "Couldn't sync: " + e.Message;
+        Show();
+    }
+
+    protected override async void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode != SignIn.RequestCode) return;
+        try
+        {
+            _token = SignIn.TokenFrom(this, data);
+            if (_token == null) return;
+            _signIn.Visibility = ViewStates.Gone;
+            await Pull();
+        }
+        catch (Exception e)
+        {
+            Fail(e);
+        }
+    }
+
+    // Saved on the phone at once, then sent.
+    private async void Change(PhoneChange change)
+    {
+        _data.Add(change);
+        Show();
+        if (_token != null) await Sync(ask: false);
     }
 
     protected override void OnSaveInstanceState(Bundle outState)
@@ -90,7 +164,9 @@ public class MainActivity : Activity
     private void ShowList()
     {
         _content.AddView(Ui.Text(this, "Videos", 28, Ui.Ink, bold: true));
-        _content.AddView(Ui.Label(this, $"SAMPLE DATA · GOOGLE DRIVE NOT CONNECTED YET · v{Updater.Current(this)}"));
+        _content.AddView(Ui.Label(this, Status()));
+        if (_data.Projects.Count == 0)
+            _content.AddView(Ui.Text(this, _data.Synced == null ? "Sign in to see your videos." : "No projects yet.", 15, Ui.Muted));
 
         foreach (var project in _data.Projects)
         {
@@ -108,6 +184,14 @@ public class MainActivity : Activity
             };
             _content.AddView(card);
         }
+    }
+
+    private string Status()
+    {
+        var state = _status.Length > 0 ? _status
+            : _data.Synced is { } when ? $"Synced {when:MMM d, h:mm tt}" : "Not connected";
+        if (_data.Waiting > 0) state += $" · {_data.Waiting} waiting to send";
+        return $"{state} · v{Updater.Current(this)}";
     }
 
     private void ShowProject(Project project)
@@ -151,9 +235,8 @@ public class MainActivity : Activity
             box.SetMinHeight(Ui.Dp(this, 48));
             box.CheckedChange += (_, e) =>
             {
-                goal.IsComplete = e.IsChecked;
-                _data.Save();
-                box.Post(Show);
+                var change = new PhoneChange { Kind = PhoneChange.Tick, ProjectId = _openId!, GoalId = goal.Id, Done = e.IsChecked };
+                box.Post(() => Change(change));
             };
             row = box;
         }
@@ -169,6 +252,7 @@ public class MainActivity : Activity
     private void Capture()
     {
         if (_data.Projects.Count == 0) return;
+        var projects = _data.Projects.ToList(); // a sync may swap the list while the box is open
 
         var box = Ui.Column(this);
         var pad = Ui.Dp(this, 20);
@@ -180,9 +264,9 @@ public class MainActivity : Activity
         var videos = new Spinner(this)
         {
             Adapter = new ArrayAdapter<string>(this, Android.Resource.Layout.SimpleSpinnerDropDownItem,
-                _data.Projects.Select(p => p.Name).ToArray())
+                projects.Select(p => p.Name).ToArray())
         };
-        videos.SetSelection(Math.Max(0, _data.Projects.FindIndex(p => p.Id == _openId)));
+        videos.SetSelection(Math.Max(0, projects.FindIndex(p => p.Id == _openId)));
         box.AddView(videos);
 
         var asGoal = new CheckBox(this) { Text = "Add as a goal (otherwise a note)" };
@@ -196,11 +280,9 @@ public class MainActivity : Activity
             {
                 var idea = text.Text?.Trim();
                 if (string.IsNullOrEmpty(idea)) return;
-                var project = _data.Projects[videos.SelectedItemPosition];
-                if (asGoal.Checked) _data.AddGoal(project, idea);
-                else _data.AddNote(project, idea);
+                var project = projects[videos.SelectedItemPosition];
                 Toast.MakeText(this, $"Added to {project.Name}", ToastLength.Short)!.Show();
-                Show();
+                Change(new PhoneChange { Kind = asGoal.Checked ? PhoneChange.NewGoal : PhoneChange.Note, ProjectId = project.Id, Text = idea });
             })!
             .Create()!;
         dialog.Window!.SetSoftInputMode(SoftInput.StateVisible);
