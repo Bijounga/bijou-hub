@@ -79,6 +79,8 @@ public partial class MainActivity : Activity
     {
         base.OnResume();
         ShowUndo(); // still there after turning the phone
+        // The widget may have changed things, or just been added.
+        if (_tab == "Tasks") Redraw();
         await Sync(ask: false);
         await CheckForUpdate(told: false);
     }
@@ -130,6 +132,7 @@ public partial class MainActivity : Activity
         {
             await _data.SyncAsync(new Drive(_token!, "BijouHub"), _token!);
             SetStatus("");
+            TaskWidget.Refresh(this);
             // Not under someone in the notepad: only when there's something else to show, and nothing typed.
             // Not under a task being dragged either: letting go redraws.
             if (!_dragging && (_tab != "Notes" || (!_drafts.ContainsKey("pad") && _data.Pad != _padSeen))) Redraw();
@@ -183,6 +186,9 @@ public partial class MainActivity : Activity
         SavePad();
         // Leaving the app settles a delete; turning the phone doesn't, so Undo survives that.
         if (!IsChangingConfigurations) CommitDelete();
+        // The home screen is about to show: bring the widget up to date, and send anything still waiting.
+        TaskWidget.Refresh(this);
+        if (_data.Waiting > 0) TaskSync.Soon(this);
         base.OnPause();
     }
 

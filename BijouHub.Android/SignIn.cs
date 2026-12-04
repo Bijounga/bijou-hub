@@ -27,6 +27,13 @@ public static class SignIn
         return null;
     }
 
+    // Without a screen (the widget's sync): only if Google has already said yes.
+    public static async Task<string?> TokenAsync(Context context)
+    {
+        var result = await Identity.GetAuthorizationClient(context).Authorize(Request()).AsAsync<AuthorizationResult>();
+        return result!.HasResolution ? null : result.AccessToken;
+    }
+
     public static string? TokenFrom(Activity activity, Intent? data) =>
         Identity.GetAuthorizationClient(activity).GetAuthorizationResultFromIntent(data!)!.AccessToken;
 }

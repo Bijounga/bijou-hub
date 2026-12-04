@@ -11,9 +11,6 @@ namespace BijouHub.Droid;
 // The three tabs (videos, tasks, notes) and a video's own page.
 public partial class MainActivity
 {
-    private static readonly (string Scope, string Label)[] Scopes =
-        { ("*", "All"), (GoogleGoalsSync.EditingGroup, "Editing"), ("LIFE", "Life"), ("STUDY", "Study"), ("", "Other") };
-
     private string _scope = "*";
 
     // What's half typed in each box, so a redraw (a sync finishing) or turning the phone never loses it.
@@ -117,11 +114,7 @@ public partial class MainActivity
 
     // ---------- Tasks ----------
 
-    private IEnumerable<DailyGoal> OpenTasks()
-    {
-        var today = DailyPlanStore.Key(DateTime.Today);
-        return _data.Tasks.Where(t => !t.Done && !t.IsPlannedAfter(today) && t.StableKey != _deleting?.StableKey);
-    }
+    private IEnumerable<DailyGoal> OpenTasks() => _data.Open("*").Where(t => t.StableKey != _deleting?.StableKey);
 
     private void ShowTasks()
     {
@@ -129,7 +122,7 @@ public partial class MainActivity
         var open = OpenTasks().ToList();
 
         var chips = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        foreach (var (scope, label) in Scopes)
+        foreach (var (scope, label) in TaskLists.Scopes)
         {
             var count = open.Count(t => scope == "*" || GoogleGoalsSync.GroupOf(t) == scope);
             var chip = Ui.Button(this, $"{label} {count}", primary: scope == _scope);
@@ -157,6 +150,21 @@ public partial class MainActivity
         foreach (var task in shown) list.AddView(DragRow(list, task));
         _content.AddView(list, Ui.Wide(this));
         ShowCompletedToday();
+        OfferWidget();
+    }
+
+    // Until it's there, one quiet line to put it on the home screen.
+    private void OfferWidget()
+    {
+        if (TaskWidget.IsOnHomeScreen(this)) return;
+        var offer = Ui.Text(this, "+  Put tasks on your home screen", 14, Ui.Accent);
+        offer.SetPadding(0, Ui.Dp(this, 16), 0, Ui.Dp(this, 8));
+        offer.Click += (_, _) =>
+        {
+            if (!TaskWidget.Pin(this))
+                Toast.MakeText(this, "Long-press your home screen, tap Widgets, then BijouHub", ToastLength.Long)!.Show();
+        };
+        _content.AddView(offer, Ui.Wide(this));
     }
 
     private static bool _showCompleted;
@@ -164,10 +172,7 @@ public partial class MainActivity
     // What was ticked off today, folded away. Unticking brings a task back.
     private void ShowCompletedToday()
     {
-        var done = _data.Tasks
-            .Where(t => t.Done && t.CompletedAt?.Date == DateTime.Today && (_scope == "*" || GoogleGoalsSync.GroupOf(t) == _scope))
-            .OrderByDescending(t => t.CompletedAt)
-            .ToList();
+        var done = _data.DoneToday(_scope).ToList();
         if (done.Count == 0) return;
 
         var toggle = Ui.Text(this, $"{(_showCompleted ? "▾" : "▸")}  Completed today  {done.Count}", 15, Ui.Muted);
