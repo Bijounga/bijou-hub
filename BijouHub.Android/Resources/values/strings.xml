@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="tasks_widget_description">Your tasks: switch lists, tick and add.</string>
+  <string name="videos_widget_description">How far along each video is, and what\'s next.</string>
+  <string name="notes_widget_description">Your notepad: read it and add to it.</string>
 </resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:paddingHorizontal="6dp" android:paddingVertical="7dp">
+
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <ImageView android:id="@+id/star" android:layout_width="14dp" android:layout_height="14dp" android:layout_marginEnd="6dp"
+        android:src="@drawable/ic_star" android:tint="#F2A65A" android:contentDescription="Main video" />
+    <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:maxLines="1" android:ellipsize="end" android:textSize="14sp"  android:textColor="#ECE9E2" />
+    <TextView android:id="@+id/percent" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+        android:textSize="15sp" android:fontFamily="sans-serif-medium" android:textColor="#4FD1C5" />
+  </LinearLayout>
+
+  <ProgressBar android:id="@+id/bar" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent"
+      android:layout_height="6dp" android:layout_marginTop="5dp" android:minHeight="6dp" android:maxHeight="6dp"
+      android:progressDrawable="@drawable/bar" />
+
+  <TextView android:id="@+id/next" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+      android:maxLines="1" android:ellipsize="end" android:textSize="11sp"  android:textColor="#9A9DA6" />
+</LinearLayout>

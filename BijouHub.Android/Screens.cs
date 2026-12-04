@@ -35,6 +35,7 @@ public partial class MainActivity
             if (_data.Channels.Count > 0) _content.AddView(Ui.Label(this, name.ToUpperInvariant()));
             foreach (var project in projects) _content.AddView(VideoRow(project));
         }
+        OfferWidget(typeof(VideoWidget), "Put videos on your home screen");
     }
 
     // The ones being worked on get a card with their progress; the rest are one quiet line.
@@ -187,17 +188,17 @@ public partial class MainActivity
         foreach (var task in shown) list.AddView(DragRow(list, task), Ui.Wide(this, bottom: RowGap));
         _content.AddView(list, Ui.Wide(this));
         ShowCompletedToday();
-        OfferWidget();
+        OfferWidget(typeof(TaskWidget), "Put tasks on your home screen");
     }
 
-    // Until it's there, one quiet line to put it on the home screen.
-    private void OfferWidget()
+    // Until its widget is there, one quiet line to put it on the home screen.
+    private void OfferWidget(Type widget, string says)
     {
-        if (TaskWidget.IsOnHomeScreen(this)) return;
-        var offer = Ui.IconText(this, Resource.Drawable.ic_add, "Put tasks on your home screen", 14, Ui.Accent);
+        if (HomeWidget.IsOnHomeScreen(this, widget)) return;
+        var offer = Ui.IconText(this, Resource.Drawable.ic_add, says, 14, Ui.Accent);
         offer.Click += (_, _) =>
         {
-            if (!TaskWidget.Pin(this))
+            if (!HomeWidget.Pin(this, widget))
                 Toast.MakeText(this, "Long-press your home screen, tap Widgets, then BijouHub", ToastLength.Long)!.Show();
         };
         _content.AddView(offer, Ui.Wide(this));
@@ -461,6 +462,7 @@ public partial class MainActivity
             Redraw();
         };
         _content.AddView(save, Ui.Wide(this));
+        OfferWidget(typeof(NoteWidget), "Put the notepad on your home screen");
     }
 
     // Also on leaving the tab or the app, so nothing typed is lost.
@@ -483,7 +485,7 @@ public partial class MainActivity
         theme.Click += (_, _) =>
         {
             Look.Switch(this);
-            TaskWidget.Refresh(this);
+            HomeWidget.RefreshAll(this);
             Recreate(); // keeps the tab, what's half typed and a waiting Undo, like turning the phone
         };
         var check = Ui.IconButton(this, Resource.Drawable.ic_refresh, "Check for updates", Ui.Muted);

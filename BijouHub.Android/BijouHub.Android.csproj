@@ -10,8 +10,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationId>com.bijounga.bijouhub</ApplicationId>
-    <ApplicationDisplayVersion>0.8.1</ApplicationDisplayVersion>
-    <ApplicationVersion>801</ApplicationVersion>
+    <ApplicationDisplayVersion>0.9.0</ApplicationDisplayVersion>
+    <ApplicationVersion>900</ApplicationVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
   </PropertyGroup>
 

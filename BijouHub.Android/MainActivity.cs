@@ -21,6 +21,7 @@ public partial class MainActivity : Activity
 
     private string _tab = "Videos";
     private readonly List<(string Name, LinearLayout View, ImageView Icon, TextView Label, int Drawable)> _tabs = new();
+    private bool _resumed;
     private bool _arriving = true; // a screen just opened, so its bars fill from empty
     private ScrollView _scroll = null!;
 
@@ -43,6 +44,7 @@ public partial class MainActivity : Activity
         _openId = savedInstanceState?.GetString(OpenKey);
         _tab = savedInstanceState?.GetString(TabKey) ?? "Videos";
         _scope = savedInstanceState?.GetString(ScopeKey) ?? "*";
+        if (savedInstanceState == null) Asked(Intent);
 
         var root = Ui.Column(this);
         root.SetOnApplyWindowInsetsListener(new Insets(Ui.Dp(this, 16)));
@@ -113,10 +115,32 @@ public partial class MainActivity : Activity
     {
         base.OnResume();
         ShowUndo(); // still there after turning the phone
-        // The widget may have changed things, or just been added.
-        if (_tab == "Tasks") Redraw();
+        // A widget may have changed things, or just been added.
+        if (_resumed && !(_tab == "Notes" && _drafts.ContainsKey("pad"))) Redraw();
+        _resumed = true;
         await Sync(ask: false);
         await CheckForUpdate(told: false);
+    }
+
+    // A widget was tapped: show what it asked for.
+    private void Asked(Intent? intent)
+    {
+        if (intent?.GetStringExtra("tab") is not { } tab) return;
+        _tab = tab;
+        _openId = intent.GetStringExtra("project");
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        if (intent?.HasExtra("tab") != true) return;
+        if (_tab == "Notes") SavePad();
+        HideKeyboard();
+        _typingIn = null;
+        _arriving = true;
+        Asked(intent);
+        Redraw();
+        _scroll.ScrollTo(0, 0);
     }
 
     // `told`: the user tapped the check icon, so they get an answer either way.
@@ -166,7 +190,7 @@ public partial class MainActivity : Activity
         {
             await _data.SyncAsync(new Drive(_token!, "BijouHub"), _token!);
             SetStatus("");
-            TaskWidget.Refresh(this);
+            HomeWidget.RefreshAll(this);
             // Not under someone in the notepad: only when there's something else to show, and nothing typed.
             // Not under a task being dragged either: letting go redraws.
             // And not at all if nothing differs from what's showing, so the page doesn't blink.
@@ -222,7 +246,7 @@ public partial class MainActivity : Activity
         // Leaving the app settles a delete; turning the phone doesn't, so Undo survives that.
         if (!IsChangingConfigurations) CommitDelete();
         // The home screen is about to show: bring the widget up to date, and send anything still waiting.
-        TaskWidget.Refresh(this);
+        HomeWidget.RefreshAll(this);
         if (_data.Waiting > 0) TaskSync.Soon(this);
         base.OnPause();
     }

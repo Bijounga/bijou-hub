@@ -57,7 +57,7 @@ public class TaskSync : JobService
             Android.Util.Log.Warn("BijouHub", e.ToString());
             again = true;
         }
-        TaskWidget.Refresh(this);
+        HomeWidget.RefreshAll(this);
         JobFinished(parameters, again);
     }
 }
