@@ -38,6 +38,10 @@
   <ItemGroup>
     <Compile Remove="BijouHub.Core\**" />
     <Compile Remove="BijouHub.Mac\**" />
+    <Compile Remove="BijouHub.Android\**" />
+    <EmbeddedResource Remove="BijouHub.Android\**" />
+    <None Remove="BijouHub.Android\**" />
+    <Page Remove="BijouHub.Android\**" />
     <Compile Remove="StreamDeck\**" />
     <Compile Remove="tools\**" />
     <EmbeddedResource Remove="tools\**" />

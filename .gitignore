@@ -4,3 +4,4 @@ publish/
 
 # Release artifacts built locally
 BijouHub-win-x64.zip
+dist/

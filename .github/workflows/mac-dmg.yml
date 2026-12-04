@@ -14,6 +14,8 @@ permissions:
 
 jobs:
   build-dmg:
+    # The phone app's releases (android-v...) carry only an APK.
+    if: ${{ !startsWith(github.event.release.tag_name, 'android-') }}
     runs-on: macos-latest
     strategy:
       matrix:
