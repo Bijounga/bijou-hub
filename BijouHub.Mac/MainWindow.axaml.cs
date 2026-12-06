@@ -32,6 +32,16 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        // Notes save a moment after typing stops, not only when the box loses focus: a crash or a
+        // power cut mustn't take what's still only on screen.
+        _projectNotesTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        _projectNotesTimer.Tick += (_, _) => SaveProjectNotes();
+        NotesBox.TextChanged += (_, _) =>
+        {
+            _projectNotesTimer.Stop();
+            _projectNotesTimer.Start();
+        };
+
         RecoverInterruptedSession();
         MacDoNotDisturb.Restore(); // left on by a session that didn't end cleanly
         var savedSettings = new AppSettingsStore().Load();
@@ -213,8 +223,11 @@ public partial class MainWindow : Window
 
     private void NotesBox_LostFocus(object? sender, RoutedEventArgs e) => SaveProjectNotes();
 
+    private DispatcherTimer _projectNotesTimer = null!;
+
     private void SaveProjectNotes()
     {
+        _projectNotesTimer?.Stop();
         if (_notesLoadedFor == null) return;
         var text = NotesBox.Text ?? "";
         if (text == (_notesLoadedFor.NotesPlainText ?? "")) return;

@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -65,6 +65,21 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // A video's notes save a moment after typing stops, not only on leaving the page: a crash or a
+        // power cut once took a whole night's notes that were still only on screen.
+        _projectNotesTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        _projectNotesTimer.Tick += (_, _) =>
+        {
+            _projectNotesTimer.Stop();
+            if (_detailProject != null && NotesPanel.Visibility == Visibility.Visible) SaveFreeformNotes();
+        };
+        NotesRichBox.TextChanged += (_, _) =>
+        {
+            if (_loadingProjectNotes) return;
+            _projectNotesTimer.Stop();
+            _projectNotesTimer.Start();
+        };
         DarkTitleBar.Apply(this);
         RefreshThemeChrome();
         _deckBridge = new StreamDeckBridge(command => Dispatcher.InvokeAsync(command).Task, HandleDeckCommand);
@@ -739,7 +754,24 @@ public partial class MainWindow : Window
     private const char UncheckedSentinel = '\uE000';
     private const char CheckedSentinel = '\uE001';
 
+    private System.Windows.Threading.DispatcherTimer _projectNotesTimer = null!;
+    private bool _loadingProjectNotes;
+
     private void LoadFreeformNotes(Project project)
+    {
+        _projectNotesTimer?.Stop();
+        _loadingProjectNotes = true;
+        try
+        {
+            LoadFreeformNotesCore(project);
+        }
+        finally
+        {
+            _loadingProjectNotes = false;
+        }
+    }
+
+    private void LoadFreeformNotesCore(Project project)
     {
         NotesRichBox.Document = new FlowDocument();
         if (string.IsNullOrEmpty(project.FreeformNotesXaml))
@@ -834,6 +866,7 @@ public partial class MainWindow : Window
 
     private void SaveFreeformNotes()
     {
+        _projectNotesTimer?.Stop();
         if (_detailProject == null) return;
 
         var swaps = new List<(Paragraph Para, InlineUIContainer Container, Run Sentinel)>();
@@ -874,6 +907,27 @@ public partial class MainWindow : Window
         // so notes written on Windows are still readable there, and vice versa.
         _detailProject.NotesPlainText = ExtractPlainTextWithChecklist();
         _projectStore.Save(_projects);
+        BackUpNotes(_detailProject);
+    }
+
+    // A copy of each video's notes on this PC only, kept apart from the synced file, so another device
+    // saving an older projects.json can't take them. One file per video per day, last 14 days kept.
+    private static void BackUpNotes(Project project)
+    {
+        if (string.IsNullOrWhiteSpace(project.NotesPlainText)) return;
+        try
+        {
+            var folder = System.IO.Path.Combine(DataPaths.LocalDir, "note-backups");
+            Directory.CreateDirectory(folder);
+            var safe = string.Concat(project.Name.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            File.WriteAllText(System.IO.Path.Combine(folder, $"{DateTime.Today:yyyy-MM-dd} {safe} {project.Id[..8]}.txt"), project.NotesPlainText);
+            foreach (var old in Directory.GetFiles(folder, "*.txt").Where(f => File.GetLastWriteTime(f) < DateTime.Now.AddDays(-14)))
+                File.Delete(old);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write("Couldn't back up notes: " + e.Message);
+        }
     }
 
     private string ExtractPlainTextWithChecklist()
