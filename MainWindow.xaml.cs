@@ -219,10 +219,11 @@ public partial class MainWindow : Window
         if (_pendingUpdate == null) return;
 
         UpdateButton.IsEnabled = false;
-        UpdateButton.Content = "Downloading update...";
+        UpdateButton.Content = "Downloading…";
         try
         {
-            await UpdateService.DownloadAndApplyAsync(_pendingUpdate.DownloadUrl);
+            var progress = new Progress<int>(percent => UpdateButton.Content = percent < 100 ? $"Downloading {percent}%" : "Restarting…");
+            await UpdateService.DownloadAndApplyAsync(_pendingUpdate.DownloadUrl, progress);
         }
         catch (Exception ex)
         {

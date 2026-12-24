@@ -13,11 +13,20 @@ public static class UpdateService
     private const string RepoOwner = "Bijounga";
     private const string RepoName = "bijou-hub";
 
-    private static readonly HttpClient Http = CreateClient();
+    // Looking for an update gives up quickly. Fetching one is 190 MB: that takes as long as the connection
+    // needs, and only stops when nothing has come in for a while.
+    private static readonly HttpClient Http = CreateClient(TimeSpan.FromSeconds(10));
+    private static readonly HttpClient Downloads = CreateClient(Timeout.InfiniteTimeSpan);
+    private static readonly TimeSpan Stalled = TimeSpan.FromSeconds(30);
 
-    private static HttpClient CreateClient()
+    // Where releases are listed. Tests can use a list of their own, on this computer only.
+    private static readonly string Feed = Environment.GetEnvironmentVariable("BIJOUHUB_UPDATE_FEED") is { } test && test.StartsWith("http://127.0.0.1:", StringComparison.Ordinal)
+        ? test
+        : $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
+
+    private static HttpClient CreateClient(TimeSpan timeout)
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        var client = new HttpClient { Timeout = timeout };
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("BijouHub-Updater", GetCurrentVersion()));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return client;
@@ -30,8 +39,7 @@ public static class UpdateService
     {
         try
         {
-            var json = await Http.GetStringAsync(
-                $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest");
+            var json = await Http.GetStringAsync(Feed);
 
             using var doc = JsonDocument.Parse(json);
             var tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
@@ -58,14 +66,12 @@ public static class UpdateService
 
     // Downloads the new exe, then hands off to a spawned script that waits for this process
     // to exit before swapping the file in place, since Windows won't let a running exe
-    // overwrite itself.
-    public static async Task DownloadAndApplyAsync(string downloadUrl)
+    // overwrite itself. `progress` hears how much has arrived, in percent.
+    public static async Task DownloadAndApplyAsync(string downloadUrl, IProgress<int>? progress = null)
     {
         var exePath = Environment.ProcessPath ?? throw new InvalidOperationException("Unknown process path");
         var newExePath = Path.Combine(Path.GetTempPath(), "BijouHub_update.exe");
-
-        var bytes = await Http.GetByteArrayAsync(downloadUrl);
-        await File.WriteAllBytesAsync(newExePath, bytes);
+        await Task.Run(() => DownloadAsync(downloadUrl, newExePath, progress));
 
         var scriptPath = Path.Combine(Path.GetTempPath(), "bijouhub_apply_update.bat");
         var pid = Environment.ProcessId;
@@ -93,5 +99,37 @@ public static class UpdateService
 
         App.Quitting = true;
         System.Windows.Application.Current.Shutdown();
+    }
+
+    // The whole file or an error: half an exe swapped in would leave a BijouHub that can't start, or update.
+    private static async Task DownloadAsync(string url, string path, IProgress<int>? progress)
+    {
+        using var stall = new CancellationTokenSource(Stalled);
+        try
+        {
+            using var response = await Downloads.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stall.Token);
+            response.EnsureSuccessStatusCode();
+            var total = response.Content.Headers.ContentLength ?? throw new IOException("The download didn't say how big it is.");
+            await using var source = await response.Content.ReadAsStreamAsync(stall.Token);
+            await using var file = File.Create(path);
+            var buffer = new byte[1 << 17];
+            var (done, shown) = (0L, -1);
+            while (await source.ReadAsync(buffer, stall.Token) is var read and > 0)
+            {
+                stall.CancelAfter(Stalled);
+                await file.WriteAsync(buffer.AsMemory(0, read), stall.Token);
+                done += read;
+                if ((int)(done * 100 / total) is var percent && percent != shown) progress?.Report(shown = percent);
+            }
+            if (done != total) throw new IOException("The download stopped partway. Click Update to try again.");
+        }
+        catch (HttpIOException)
+        {
+            throw new IOException("The download stopped partway. Click Update to try again.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw new IOException("The download stopped coming in. Check the connection, then click Update to try again.");
+        }
     }
 }
