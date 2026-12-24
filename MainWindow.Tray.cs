@@ -11,6 +11,7 @@ public partial class MainWindow
 {
     private bool _keepRunning;
     private TrayIcon? _tray;
+    private bool _startedInTray;
 
     private void InitTray()
     {
@@ -103,7 +104,11 @@ public partial class MainWindow
     }
 
     // Launched at sign-in: no window, just the tray icon.
-    public void StartInTray() => ShowTrayIcon();
+    public void StartInTray()
+    {
+        _startedInTray = true;
+        ShowTrayIcon();
+    }
 
     private void Quit_Click(object sender, RoutedEventArgs e) => QuitApp();
 

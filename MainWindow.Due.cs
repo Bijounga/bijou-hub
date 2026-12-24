@@ -21,6 +21,7 @@ public partial class MainWindow
     private TimeOnly? _pendingTime;
     private DispatcherTimer? _dueTimer;
     private DateTime _lastReminderCheck;
+    private string _shownDay = DailyPlanStore.Key(DateTime.Today); // the day everything on screen is about
     private readonly List<ReminderWindow> _reminders = new();
 
     private void InitDue()
@@ -38,7 +39,8 @@ public partial class MainWindow
         _dueTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _dueTimer.Tick += (_, _) => CheckReminders();
         _dueTimer.Start();
-        IsVisibleChanged += (_, _) => { if (IsLoaded && IsVisible) MinutePassed(); }; // back from the tray, maybe days later
+        // Back from the tray, maybe days later. The first showing comes right after everything was filled in, unless it started in the tray.
+        IsVisibleChanged += (_, _) => { if (IsVisible && (IsLoaded || _startedInTray)) MinutePassed(); };
     }
 
     private void OpenDuePicker(UIElement anchor, DailyGoal? goal)
@@ -144,14 +146,15 @@ public partial class MainWindow
         CheckBlocks(_lastReminderCheck, now);
         var minutePassed = now.Minute != _lastReminderCheck.Minute;
         _lastReminderCheck = now;
-        if (minutePassed && IsVisible) MinutePassed();
+        if (minutePassed && (IsVisible || _tasksPopout != null)) MinutePassed();
     }
 
-    // What moves with the clock, only for the page that's open.
+    // What moves with the clock, only for what's showing: the open page, or just the task widget.
     private void MinutePassed()
     {
-        if (_today?.Date != TodayKey && !DailyNotesBox.IsKeyboardFocusWithin && !_dailyGoals.Any(g => g.IsEditing)) NewDay();
+        if (_shownDay != TodayKey && !DailyNotesBox.IsKeyboardFocusWithin && !_dailyGoals.Any(g => g.IsEditing)) NewDay();
         RefreshDueChips();
+        if (!IsVisible) return;
         RefreshNextUp();
         RefreshPlan();
         if (CalendarPanel.Visibility == Visibility.Visible && _gesture is { Active: false } && _calMode is CalendarMode.Day or CalendarMode.Week) RenderSurface(); // the "now" line
@@ -161,15 +164,18 @@ public partial class MainWindow
     // nothing's being written): My Day starts empty, the date and the time worked start over.
     private void NewDay()
     {
-        var before = _today?.Date;
-        LoadDailyPlan();
+        var before = _shownDay;
+        _shownDay = TodayKey;
+        if (DailyPlanStore.Key(_popoutDay) == before) _popoutDay = DateTime.Today;
+        LoadDailyPlan(); // unless a sync or a new task got there first
+        RefreshTasksPopout();
         FitHomeDate();
         UpdateTodayCard();
         BuildWeekBars(_logService.GetLastNDaysTotals(7));
         if (TasksPanel.Visibility == Visibility.Visible) RefreshTasksPage();
         if (CalendarPanel.Visibility != Visibility.Visible || _editEvent != null || _gesture?.Active == true) return;
         _gridScroll = -1; // the hours around now
-        if (_calDay.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) == before) _calDay = DateTime.Today; // it was showing today, so it still does
+        if (DailyPlanStore.Key(_calDay) == before) _calDay = DateTime.Today; // it was showing today, so it still does
         RefreshCalendarPage();
     }
 
