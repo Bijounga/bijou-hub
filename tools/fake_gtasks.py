@@ -13,6 +13,7 @@ showHidden, completedMin), plus test-only helpers:
     POST /_phone               {"list": "<title>", "title": "...", "status": "completed"?}
                                adds a task as if from the phone app
     POST /_patch               {"list": "<title>", "title": "<current>", "set": {...}} edits one
+    POST /_reset               {"seed": "<path>"} starts over from a seed file
 """
 import json
 import sys
@@ -25,6 +26,17 @@ TOKEN = "Bearer test-token"
 LISTS = {}   # id -> {"id", "title"}
 TASKS = {}   # list id -> [task dict]
 LOG = []
+
+
+def load(path):
+    LISTS.clear()
+    TASKS.clear()
+    LOG.clear()
+    for title, tasks in json.load(open(path, encoding="utf-8-sig")).items():
+        lid = new_list(title)["id"]
+        for t in tasks:
+            task = new_task(lid, t["title"], status=t.get("status", "needsAction"), completed=t.get("completed"))
+            task.update({k: t[k] for k in ("id", "due") if t.get(k)})
 
 
 def now():
@@ -89,6 +101,9 @@ class Handler(BaseHTTPRequestHandler):
             task = next(t for t in TASKS[list_by_title(b["list"])] if t["title"] == b["title"])
             task.update(b["set"])
             return self.send_json(200, task)
+        if parts[0] == "_reset":
+            load(self.body()["seed"])
+            return self.send_json(200, {"lists": len(LISTS)})
 
         if self.headers.get("Authorization") != TOKEN:
             return self.send_json(401, {"error": {"code": 401, "message": "Invalid credentials"}})
@@ -175,10 +190,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1])
     if len(sys.argv) > 2:
-        seed = json.load(open(sys.argv[2], encoding="utf-8-sig"))
-        for title, tasks in seed.items():
-            lid = new_list(title)["id"]
-            for t in tasks:
-                new_task(lid, t["title"], status=t.get("status", "needsAction"), completed=t.get("completed"))
+        load(sys.argv[2])
     ThreadingHTTPServer.request_queue_size = 64  # the default backlog of 5 drops bursts of parallel requests
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

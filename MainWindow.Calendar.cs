@@ -9,48 +9,101 @@ using BijouHub.Services;
 
 namespace BijouHub;
 
-// The Calendar page. Month shows what's due, done and worked each day. Week and Day are a time
-// grid like Google Calendar: drag across a stretch of the day to put an event there, click one
-// to edit or delete it, drag it to move it, drag its bottom edge to resize it. Your tracked work
-// sessions sit on the same grid, so it doubles as a record of what you did. Timeline is the
+// The Calendar page. It opens on the day, a time grid like Google Calendar with your tasks beside it:
+// drag one onto the day to set time aside for it, drag across a stretch of the day to put an event
+// there, click a block to edit or start it, drag it to move it, drag its bottom edge to resize it.
+// Your tracked work sessions sit on the same grid, so it doubles as a record of what you did. Week is
+// the same for seven days, Month shows what's due, done and worked each day, and Timeline is the
 // Notion-style view: bars across a date ruler.
 public partial class MainWindow
 {
     private enum CalendarMode { Month, Week, Day, Timeline }
 
-    private const double HourHeight = 48;
+    private const double LeastHourHeight = 48;
     private const double GutterWidth = 56;
+    private const double CalendarRoomy = 980; // wide enough for a day's list beside the month
     private const double TimelineDayWidth = 44;
 
     private readonly EventStore _eventStore = new();
     private List<CalendarEvent> _events = new();
-    private CalendarMode _calMode = CalendarMode.Month;
+    private CalendarMode _calMode = CalendarMode.Day;
+    private double _hourHeight = LeastHourHeight; // more when the window is taller than a day
     private DateTime _calMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private DateTime _calDay = DateTime.Today;
     private double _gridScroll = -1;
     private double _gridViewport;
-    private CalendarEvent? _lastDeletedEvent;
+    private bool _trayHidden;
+
+    private void InitCalendar()
+    {
+        var settings = _settingsStore.Load();
+        if (Enum.TryParse<CalendarMode>(settings.CalendarView, out var view)) _calMode = view;
+        _trayHidden = settings.PlanTrayHidden;
+        _blockReminders = settings.BlockReminders;
+        _events = _eventStore.Load();
+
+        // The layout depends on the room there is, so it's drawn again when that changes (not on every pixel of a drag).
+        CalendarBody.SizeChanged += (_, _) =>
+        {
+            if (_calendarFit == CalendarFit() || _gesture?.Active == true) return;
+            if (_editEvent == null) RefreshCalendarPage();
+        };
+    }
+
+    // What the drawing depends on: whether the month has room beside it, the hours' height, and the month's rows'.
+    private (bool Roomy, double HourHeight, double MonthRow) _calendarFit;
+
+    private (bool Roomy, double HourHeight, double MonthRow) CalendarFit()
+    {
+        var roomy = CalendarPanel.ActualWidth >= CalendarRoomy;
+        var height = CalendarBody.ActualHeight;
+        // A window taller than a day: the hours stretch to fill it instead of leaving a gap at the bottom.
+        var hour = Math.Max(LeastHourHeight, Math.Floor((height - (_calMode == CalendarMode.Day ? 52 : 84)) / 24));
+        // Beside the picked day's list the month fills the height; over it, it leaves the list some.
+        var row = roomy ? Math.Floor((height - 24) / 6) : Math.Clamp(Math.Floor(height * 0.6 / 6), 58, 132);
+        return (roomy, hour, Math.Max(58, row));
+    }
+
+    // The controls sit beside the title when both fit, else under it.
+    private void FitCalendarHeader()
+    {
+        var room = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        CalendarControls.Margin = new Thickness(0);
+        CalendarTitle.Measure(room);
+        CalendarControls.Measure(room);
+        var beside = CalendarTitle.DesiredSize.Width + 24 + CalendarControls.DesiredSize.Width <= CalendarPanel.ActualWidth;
+        Place(CalendarTitle, row: 0, column: 0, span: beside ? 1 : 2);
+        Place(CalendarControls, row: beside ? 0 : 1, column: beside ? 1 : 0, span: beside ? 1 : 2);
+        CalendarControls.Margin = new Thickness(0, beside ? 6 : 12, 0, 0);
+        CalendarTitle.InvalidateMeasure();
+        CalendarControls.InvalidateMeasure();
+    }
+
+    // The calendar's events, read again only when another computer has changed them.
+    private void RefreshEvents()
+    {
+        if (_eventStore.HasNews) _events = _eventStore.Load();
+    }
 
     private void NavCalendar_Click(object sender, RoutedEventArgs e) => ShowCalendar();
 
     private void ShowCalendar(DateTime? day = null, CalendarMode? mode = null)
     {
         HideAllPanels();
-        ModesList.SelectedItem = null;
-        ProjectsList.SelectedItem = null;
+        ClearSidebarSelection();
         CalendarPanel.Visibility = Visibility.Visible;
         FadeIn(CalendarPanel);
         _detailProject = null;
         UpdateNotesPanelVisibility();
         SetNavHighlight();
 
-        _events = _eventStore.Load();
+        RefreshEvents();
         _calDay = (day ?? DateTime.Today).Date;
         _calMonth = new DateTime(_calDay.Year, _calDay.Month, 1);
         if (mode != null) _calMode = mode.Value;
         _gridScroll = -1;
         _editEvent = null;
-        _lastDeletedEvent = null;
+        CalendarPanel.UpdateLayout(); // so it's drawn for the room it has
         RefreshCalendarPage();
         _ = PullThenRefreshCalendarAsync();
     }
@@ -60,7 +113,7 @@ public partial class MainWindow
     private async Task PullThenRefreshCalendarAsync()
     {
         await RefreshGoogleGoalsAsync();
-        if (CalendarPanel.Visibility == Visibility.Visible) RefreshCalendarPage();
+        if (_editEvent == null) RefreshCalendarPage();
     }
 
     private string? ProjectColor(string? projectId) =>
@@ -74,20 +127,10 @@ public partial class MainWindow
         if (CalendarPanel.Visibility != Visibility.Visible) return;
         _eventEditorPanel?.Let(p => (p.Parent as Panel)?.Children.Remove(p));
         CalendarBody.Children.Clear();
-        CalendarControls.Children.Clear();
-
-        // Right to left in the header: view switch, then ‹ Today ›, then + Event.
-        foreach (var (mode, label) in new[] { (CalendarMode.Month, "Month"), (CalendarMode.Week, "Week"), (CalendarMode.Day, "Day"), (CalendarMode.Timeline, "Timeline") })
-        {
-            var m = mode;
-            CalendarControls.Children.Add(CalPill(label, _calMode == m, () => SetCalendarMode(m), label == "Month" ? "Calendar view" : $"{label} view"));
-        }
-        CalendarControls.Children.Insert(0, CalPill("＋ Event", false, () => NewEventFromButton(), "New event", accent: true));
-        CalendarControls.Children.Insert(1, CalPill("›", false, () => ShiftCalendar(1), _calMode == CalendarMode.Month ? "Next month" : _calMode == CalendarMode.Timeline ? "Scroll later" : _calMode == CalendarMode.Week ? "Next week" : "Next day"));
-        CalendarControls.Children.Insert(1, CalPill("Today", false, GoToToday, "Today"));
-        CalendarControls.Children.Insert(1, CalPill("‹", false, () => ShiftCalendar(-1), _calMode == CalendarMode.Month ? "Previous month" : _calMode == CalendarMode.Timeline ? "Scroll earlier" : _calMode == CalendarMode.Week ? "Previous week" : "Previous day"));
-        if (_lastDeletedEvent != null)
-            CalendarControls.Children.Insert(0, CalPill("Undo delete", false, UndoDeleteEvent, "Undo delete"));
+        _surface = null;
+        _calendarFit = CalendarFit();
+        _hourHeight = _calendarFit.HourHeight;
+        BuildCalendarControls();
 
         switch (_calMode)
         {
@@ -95,11 +138,85 @@ public partial class MainWindow
             case CalendarMode.Timeline: BuildTimelineView(); break;
             default: BuildTimeGridView(); break;
         }
+        FitCalendarHeader();
+    }
+
+    // ‹ Today ›, the views, then what can be added and shown.
+    private void BuildCalendarControls()
+    {
+        CalendarControls.Children.Clear();
+        var (earlier, later) = _calMode switch
+        {
+            CalendarMode.Month => ("Previous month", "Next month"),
+            CalendarMode.Week => ("Previous week", "Next week"),
+            CalendarMode.Timeline => ("Scroll earlier", "Scroll later"),
+            _ => ("Previous day", "Next day")
+        };
+        CalendarControls.Children.Add(Segments(
+            ("‹", false, () => ShiftCalendar(-1), earlier),
+            ("Today", false, GoToToday, "Today"),
+            ("›", false, () => ShiftCalendar(1), later)));
+        CalendarControls.Children.Add(Segments(new[] { CalendarMode.Day, CalendarMode.Week, CalendarMode.Month, CalendarMode.Timeline }
+            .Select(mode => (mode.ToString(), _calMode == mode, (Action)(() => SetCalendarMode(mode)), $"{mode} view")).ToArray()));
+        CalendarControls.Children.Add(CalPill("＋ Event", false, NewEventFromButton, "New event", accent: true));
+        if (TrayFits) CalendarControls.Children.Add(CalPill("Tasks", !_trayHidden, ToggleTray, "Show your tasks beside the day"));
+
+        var more = CalPill("⋯", false, () => { }, "Calendar options");
+        more.Click += (_, _) => CalendarOptions(more);
+        CalendarControls.Children.Add(more);
+    }
+
+    private void CalendarOptions(Button anchor)
+    {
+        var remind = new MenuItem { Header = "Remind me when a block starts", IsCheckable = true, IsChecked = _blockReminders };
+        remind.Click += (_, _) =>
+        {
+            _blockReminders = remind.IsChecked;
+            var settings = _settingsStore.Load();
+            settings.BlockReminders = _blockReminders;
+            _settingsStore.Save(settings);
+        };
+        var fit = new MenuItem { Header = "Fit My Day in for me", IsEnabled = _calDay.Date >= DateTime.Today };
+        fit.Click += (_, _) => FitMyDayIn(_calDay);
+        new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, Items = { fit, remind }, IsOpen = true }.Focus();
+    }
+
+    // Buttons that belong together, joined in one pill.
+    private Border Segments(params (string Text, bool Selected, Action Click, string Name)[] parts)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var (text, selected, click, name) in parts)
+        {
+            var label = new TextBlock { Text = text, FontSize = 12, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal };
+            Themed(label, TextBlock.ForegroundProperty, selected ? "AccentBrush" : "TextBrush");
+            var cell = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(11, 3, 11, 3), Background = Brushes.Transparent, Child = label };
+            if (selected) Themed(cell, Border.BackgroundProperty, "CardHoverBrush");
+            else
+            {
+                cell.MouseEnter += (_, _) => Themed(cell, Border.BackgroundProperty, "CardHoverBrush");
+                cell.MouseLeave += (_, _) => cell.Background = Brushes.Transparent;
+            }
+            var button = new Button
+            {
+                Content = cell, Cursor = Cursors.Hand, Focusable = false,
+                Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) }
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, name);
+            button.Click += (_, _) => click();
+            row.Children.Add(button);
+        }
+        var pill = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Child = row, Margin = new Thickness(0, 0, 8, 6) };
+        Themed(pill, Border.BackgroundProperty, "CardBrush");
+        Themed(pill, Border.BorderBrushProperty, "BorderBrush");
+        return pill;
     }
 
     private void SetCalendarMode(CalendarMode mode)
     {
         _calMode = mode;
+        var settings = _settingsStore.Load();
+        settings.CalendarView = mode.ToString(); // it opens on this one next time
+        _settingsStore.Save(settings);
         if (mode == CalendarMode.Month) _calMonth = new DateTime(_calDay.Year, _calDay.Month, 1);
         RefreshCalendarPage();
     }
@@ -160,7 +277,7 @@ public partial class MainWindow
         Themed(pill, Border.BorderBrushProperty, selected || accent ? "AccentBrush" : "BorderBrush");
         var button = new Button
         {
-            Content = pill, Cursor = Cursors.Hand, Margin = new Thickness(6, 0, 0, 0), Focusable = false,
+            Content = pill, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 8, 6), Focusable = false,
             Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) }
         };
         System.Windows.Automation.AutomationProperties.SetName(button, automationName);
@@ -189,13 +306,23 @@ public partial class MainWindow
         var days = ActivityCalendar.MonthGrid(_calMonth, first);
         var entries = CalendarEntries(days[0], days[^1]).GroupBy(e => e.Day).ToDictionary(g => g.Key, g => g.ToList());
 
+        // The picked day's list goes beside the month, or under it on a narrow window.
+        var beside = _calendarFit.Roomy;
         var layout = new Grid();
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
+        if (beside)
+        {
+            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
+        }
+        else
+        {
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        }
 
-        var grid = new Grid { Margin = new Thickness(0, 0, 18, 0) };
+        var grid = new Grid { Margin = beside ? new Thickness(0, 0, 18, 0) : new Thickness(0, 0, 0, 14) };
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        for (var r = 0; r < 6; r++) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        for (var r = 0; r < 6; r++) grid.RowDefinitions.Add(new RowDefinition { Height = beside ? new GridLength(1, GridUnitType.Star) : new GridLength(_calendarFit.MonthRow) });
         for (var c = 0; c < 7; c++)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -218,7 +345,8 @@ public partial class MainWindow
         layout.Children.Add(grid);
 
         var detail = BuildDayDetail(_calDay, entries.GetValueOrDefault(_calDay.Date) ?? new List<ActivityEntry>());
-        Grid.SetColumn(detail, 1);
+        if (beside) Grid.SetColumn(detail, 1);
+        else Grid.SetRow(detail, 1);
         layout.Children.Add(detail);
         CalendarBody.Children.Add(layout);
     }
@@ -234,23 +362,32 @@ public partial class MainWindow
         Themed(number, TextBlock.ForegroundProperty, isToday ? "AccentBrush" : inMonth ? "TextBrush" : "FaintTextBrush");
         content.Children.Add(number);
 
+        // As many lines as the cell has room for, or just dots when it's too small for words.
+        var room = (int)((_calendarFit.MonthRow - 38) / 16);
+        var words = room >= 3 && (CalendarPanel.ActualWidth - (_calendarFit.Roomy ? 298 : 0)) / 7 >= 88;
+        var tasks = entries.Where(e => e.Kind != ActivityKind.Session).ToList();
         var shown = 0;
-        foreach (var entry in entries.Where(e => e.Kind != ActivityKind.Session).Take(3))
+        if (!words)
+        {
+            var dots = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+            foreach (var entry in entries.OrderBy(e => e.Kind == ActivityKind.Session).Take(5)) dots.Children.Add(DotFor(entry));
+            content.Children.Add(dots);
+        }
+        else foreach (var entry in tasks.OrderBy(e => IsFinished(e)).Take(tasks.Count <= room - 1 ? room - 1 : room - 2))
         {
             content.Children.Add(MiniLine(entry));
             shown++;
         }
-        var seconds = entries.Where(e => e.Kind == ActivityKind.Session).Sum(e => e.Seconds);
+        var seconds = words ? entries.Where(e => e.Kind == ActivityKind.Session).Sum(e => e.Seconds) : 0;
         if (seconds > 0)
         {
             var worked = new TextBlock { Text = "▶ " + ActivityCalendar.Duration(seconds), FontSize = 10, Margin = new Thickness(0, 1, 0, 0) };
             Themed(worked, TextBlock.ForegroundProperty, "AccentBrush");
             content.Children.Add(worked);
         }
-        var tasks = entries.Count(e => e.Kind != ActivityKind.Session);
-        if (tasks > shown)
+        if (words && tasks.Count > shown)
         {
-            var more = new TextBlock { Text = $"+{tasks - shown} more", FontSize = 10 };
+            var more = new TextBlock { Text = $"+{tasks.Count - shown} more", FontSize = 10 };
             Themed(more, TextBlock.ForegroundProperty, "MutedTextBrush");
             content.Children.Add(more);
         }
@@ -274,20 +411,27 @@ public partial class MainWindow
         return button;
     }
 
+    private static Ellipse DotFor(ActivityEntry entry)
+    {
+        var dot = new Ellipse { Width = 6, Height = 6, Margin = new Thickness(0, 0, 5, 2), VerticalAlignment = VerticalAlignment.Center };
+        if (HexBrush(entry.Color) is { } color) dot.Fill = color;
+        else Themed(dot, Shape.FillProperty, entry.Kind == ActivityKind.Done ? "SuccessBrush" : entry.Kind == ActivityKind.Session ? "AccentBrush" : "MutedTextBrush");
+        return dot;
+    }
+
+    private static bool IsFinished(ActivityEntry entry) => entry.Kind == ActivityKind.Done || entry.Finished;
+
     // One thing on a day cell: a dot in its color and its title.
     private UIElement MiniLine(ActivityEntry entry)
     {
         var row = new DockPanel { Margin = new Thickness(0, 1, 0, 0) };
-        var dot = new Ellipse { Width = 6, Height = 6, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
-        if (HexBrush(entry.Color) is { } color) dot.Fill = color;
-        else Themed(dot, Shape.FillProperty, entry.Kind == ActivityKind.Done ? "SuccessBrush" : "MutedTextBrush");
-        row.Children.Add(dot);
+        row.Children.Add(DotFor(entry));
         var title = new TextBlock
         {
             Text = entry.Title, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis,
-            TextDecorations = entry.Kind == ActivityKind.Done ? TextDecorations.Strikethrough : null
+            TextDecorations = IsFinished(entry) ? TextDecorations.Strikethrough : null
         };
-        Themed(title, TextBlock.ForegroundProperty, entry.Overdue ? "DangerBrush" : entry.Kind == ActivityKind.Done ? "MutedTextBrush" : "TextBrush");
+        Themed(title, TextBlock.ForegroundProperty, entry.Overdue ? "DangerBrush" : IsFinished(entry) ? "MutedTextBrush" : "TextBrush");
         row.Children.Add(title);
         return row;
     }
@@ -321,7 +465,7 @@ public partial class MainWindow
         panel.Children.Add(add);
 
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = panel };
-        var card = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(14), Child = scroll, VerticalAlignment = VerticalAlignment.Top, MaxHeight = 520 };
+        var card = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(14), Child = scroll, VerticalAlignment = VerticalAlignment.Top };
         Themed(card, Border.BackgroundProperty, "CardBrush");
         Themed(card, Border.BorderBrushProperty, "SoftBorderBrush");
         return card;
@@ -343,7 +487,7 @@ public partial class MainWindow
         var title = new TextBlock
         {
             Text = entry.Title, FontSize = 13, TextWrapping = TextWrapping.Wrap,
-            TextDecorations = entry.Kind == ActivityKind.Done ? TextDecorations.Strikethrough : null
+            TextDecorations = IsFinished(entry) ? TextDecorations.Strikethrough : null
         };
         Themed(title, TextBlock.ForegroundProperty, entry.Overdue ? "DangerBrush" : "TextBrush");
         text.Children.Add(title);
@@ -354,7 +498,7 @@ public partial class MainWindow
         else if (entry.At is { } at && (entry.Kind != ActivityKind.Due || at.TimeOfDay != TimeSpan.Zero))
             bits.Add(Clock(at));
         if (entry.Kind == ActivityKind.Session) bits.Add(ActivityCalendar.Duration(entry.Seconds));
-        if (entry.Kind == ActivityKind.Done) bits.Add("done");
+        if (IsFinished(entry)) bits.Add("done");
         if (entry.Overdue) bits.Add("overdue");
         if (!string.IsNullOrEmpty(entry.Detail)) bits.Add(entry.Detail);
         if (bits.Count > 0)
@@ -409,7 +553,7 @@ public partial class MainWindow
         var first = _gridDays[0];
         var last = _gridDays[^1];
         CalendarTitle.Text = _calMode == CalendarMode.Day
-            ? _calDay.ToString("dddd, MMM d, yyyy", CultureInfo.CurrentCulture)
+            ? _calDay.ToString(_calDay.Year == DateTime.Today.Year ? "dddd, MMMM d" : "dddd, MMMM d, yyyy", CultureInfo.CurrentCulture)
             : first.Month == last.Month
                 ? $"{first.ToString("MMM d", CultureInfo.CurrentCulture)} – {last.Day}, {last.Year}"
                 : $"{first.ToString("MMM d", CultureInfo.CurrentCulture)} – {last.ToString("MMM d, yyyy", CultureInfo.CurrentCulture)}";
@@ -424,10 +568,9 @@ public partial class MainWindow
         main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        // Day headings, and due tasks with no time of day in a strip under them.
-        var scrollbar = SystemParameters.VerticalScrollBarWidth;
-        var head = new Grid { Margin = new Thickness(GutterWidth, 0, scrollbar, 4) };
-        var strip = new Grid { Margin = new Thickness(GutterWidth, 0, scrollbar, 6) };
+        // Day headings (a single day's is the page's title), and due tasks with no time of day in a strip under them.
+        var head = new Grid { Margin = new Thickness(GutterWidth, 0, 0, 4), Visibility = _gridDays.Count > 1 ? Visibility.Visible : Visibility.Collapsed };
+        var strip = new Grid { Margin = new Thickness(GutterWidth, 0, 0, 6) };
         for (var i = 0; i < _gridDays.Count; i++)
         {
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -467,7 +610,7 @@ public partial class MainWindow
         main.Children.Add(strip);
 
         // Hours down the side, the grid itself beside them.
-        var body = new Grid { Height = HourHeight * 24 };
+        var body = new Grid { Height = _hourHeight * 24, VerticalAlignment = VerticalAlignment.Top };
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(GutterWidth) });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var gutter = new Canvas();
@@ -476,12 +619,12 @@ public partial class MainWindow
             var label = new TextBlock { Text = DateTime.Today.AddHours(hour).ToString("h tt", CultureInfo.InvariantCulture), FontSize = 10 };
             Themed(label, TextBlock.ForegroundProperty, "MutedTextBrush");
             Canvas.SetRight(label, 8);
-            Canvas.SetTop(label, hour * HourHeight - 7);
+            Canvas.SetTop(label, hour * _hourHeight - 7);
             gutter.Children.Add(label);
         }
         body.Children.Add(gutter);
 
-        _surface = new Canvas { Background = Brushes.Transparent, ClipToBounds = true };
+        _surface = new Canvas { Background = Brushes.Transparent, ClipToBounds = true, AllowDrop = true };
         Grid.SetColumn(_surface, 1);
         body.Children.Add(_surface);
         _surface.SizeChanged += (_, _) => RenderSurface();
@@ -489,26 +632,38 @@ public partial class MainWindow
         _surface.MouseMove += Surface_MouseMove;
         _surface.MouseLeftButtonUp += Surface_MouseUp;
         _surface.LostMouseCapture += (_, _) => _gesture?.Cancel();
+        _surface.MouseRightButtonUp += Surface_RightClick;
+        _surface.DragOver += Surface_DragOver;
+        _surface.DragLeave += (_, _) => RemoveGhost();
+        _surface.Drop += Surface_Drop;
 
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body };
         Grid.SetRow(scroll, 2);
         main.Children.Add(scroll);
         var startOffset = _gridScroll >= 0 ? _gridScroll
-            : _gridDays.Contains(DateTime.Today) ? Math.Max(0, (DateTime.Now.Hour - 1) * HourHeight) : 7 * HourHeight;
+            : _gridDays.Contains(DateTime.Today) ? Math.Max(0, (DateTime.Now.Hour - 1) * _hourHeight) : 7 * _hourHeight;
         scroll.Loaded += (_, _) => scroll.ScrollToVerticalOffset(startOffset);
         scroll.ScrollChanged += (_, e) =>
         {
             if (e.VerticalChange != 0) _gridScroll = scroll.VerticalOffset;
             _gridViewport = scroll.ViewportHeight;
+            // The headings line up with the days whether or not there's a scroll bar.
+            var bar = Math.Max(0, scroll.ActualWidth - scroll.ViewportWidth);
+            if (Math.Abs(head.Margin.Right - bar) < 0.5) return;
+            head.Margin = new Thickness(GutterWidth, 0, bar, 4);
+            strip.Margin = new Thickness(GutterWidth, 0, bar, 6);
         };
 
         page.Children.Add(main);
-        if (_editEvent != null)
+        // One panel beside the day: the event being edited, or the tasks waiting for a time.
+        FrameworkElement? side = _editEvent != null ? _eventEditorPanel ?? BuildEventEditor() : TrayFits && !_trayHidden ? BuildTaskTray() : null;
+        if (side != null)
         {
-            var editor = _eventEditorPanel ?? BuildEventEditor();
-            editor.Margin = new Thickness(18, 0, 0, 0);
-            Grid.SetColumn(editor, 1);
-            page.Children.Add(editor);
+            side.Margin = new Thickness(16, 0, 0, 0);
+            var room = CalendarPanel.ActualWidth;
+            side.Width = _editEvent != null ? (room >= 760 ? 300 : 256) : room >= 720 ? 250 : room >= 520 ? 206 : 172;
+            Grid.SetColumn(side, 1);
+            page.Children.Add(side);
         }
         CalendarBody.Children.Add(page);
     }
@@ -521,7 +676,7 @@ public partial class MainWindow
         canvas.Children.Clear();
         _ghost = null;
         var width = canvas.ActualWidth;
-        var geometry = new GridGeometry(_gridDays.Count, width, HourHeight);
+        var geometry = new GridGeometry(_gridDays.Count, width, _hourHeight);
         var columnWidth = geometry.ColumnWidth;
 
         // Rules: an hour line each hour, a lighter one at the half hour, a divider between days.
@@ -529,24 +684,24 @@ public partial class MainWindow
         {
             var line = new Rectangle { Width = width, Height = 1 };
             Themed(line, Shape.FillProperty, "SoftBorderBrush");
-            Canvas.SetTop(line, hour * HourHeight);
+            Canvas.SetTop(line, hour * _hourHeight);
             canvas.Children.Add(line);
             var half = new Rectangle { Width = width, Height = 1, Opacity = 0.35 };
             Themed(half, Shape.FillProperty, "SoftBorderBrush");
-            Canvas.SetTop(half, hour * HourHeight + HourHeight / 2);
+            Canvas.SetTop(half, hour * _hourHeight + _hourHeight / 2);
             canvas.Children.Add(half);
         }
         for (var d = 0; d < _gridDays.Count; d++)
         {
             if (_gridDays[d] == DateTime.Today)
             {
-                var tint = new Rectangle { Width = columnWidth, Height = HourHeight * 24, Opacity = 0.07 };
+                var tint = new Rectangle { Width = columnWidth, Height = _hourHeight * 24, Opacity = _gridDays.Count > 1 ? 0.07 : 0.025 };
                 Themed(tint, Shape.FillProperty, "AccentBrush");
                 Canvas.SetLeft(tint, d * columnWidth);
                 canvas.Children.Add(tint);
             }
             if (d == 0) continue;
-            var divider = new Rectangle { Width = 1, Height = HourHeight * 24 };
+            var divider = new Rectangle { Width = 1, Height = _hourHeight * 24 };
             Themed(divider, Shape.FillProperty, "SoftBorderBrush");
             Canvas.SetLeft(divider, d * columnWidth);
             canvas.Children.Add(divider);
@@ -584,8 +739,8 @@ public partial class MainWindow
             var (lane, lanes) = packed[i];
             var laneWidth = columnWidth / lanes;
             var left = day * columnWidth + lane * laneWidth;
-            var visual = ev != null ? EventBlock(ev.Title, ev.Color, start, end, day, draft, !draft)
-                : entry!.Kind == ActivityKind.Event ? EventBlock(entry.Title, entry.Color ?? EventPalette.Colors[0], start, end, day, false, false)
+            var visual = ev != null ? EventBlock(ev.Title, ev.Color, start, end, day, draft, !draft, false)
+                : entry!.Kind == ActivityKind.Event ? EventBlock(entry.Title, entry.Color ?? EventPalette.Colors[0], start, end, day, false, false, entry.Finished)
                 : entry.Kind == ActivityKind.Session ? SessionBlock(entry, start, end)
                 : TaskBlock(entry);
             visual.Width = Math.Max(8, laneWidth - 3);
@@ -622,18 +777,38 @@ public partial class MainWindow
 
     private GridGeometry? _geometry;
 
-    // An event: a solid block in its color, title and time inside. Dashed when it's still a draft.
-    private FrameworkElement EventBlock(string title, string color, int start, int end, int day, bool draft, bool selected)
+    // An event: a block tinted in its color over the theme's own card, so the words are as readable as
+    // anywhere else. The one that's on now is the strongest; what's over, or was for a task that's done, steps back.
+    private FrameworkElement EventBlock(string title, string color, int start, int end, int day, bool draft, bool selected, bool finished)
     {
-        var lines = new StackPanel { Margin = new Thickness(6, 2, 4, 2) };
-        lines.Children.Add(new TextBlock { Text = title.Length == 0 ? "(No title)" : title, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis });
-        if (end - start >= 40)
-            lines.Children.Add(new TextBlock { Text = $"{Clock(_gridDays[day], start)} – {Clock(_gridDays[day], end)}", FontSize = 10.5, Foreground = new SolidColorBrush(Color.FromArgb(0xDD, 255, 255, 255)), TextTrimming = TextTrimming.CharacterEllipsis });
-        var block = new Border
+        var from = _gridDays[day].AddMinutes(start);
+        var to = _gridDays[day].AddMinutes(end);
+        var now = DateTime.Now;
+        var current = !draft && from <= now && to > now;
+
+        var name = new TextBlock
         {
-            CornerRadius = new CornerRadius(5), Background = HexBrush(color, draft ? 0.7 : 0.95), Child = lines, ClipToBounds = true,
-            BorderThickness = new Thickness(selected ? 2 : 0), BorderBrush = Brushes.White
+            Text = (finished ? "✓ " : "") + (title.Length == 0 ? "(No title)" : title), FontSize = 12.5, FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = end - start >= 60 ? TextWrapping.Wrap : TextWrapping.NoWrap, MaxHeight = Math.Max(17, (end - start) * _hourHeight / 60 - 22),
+            TextDecorations = finished ? TextDecorations.Strikethrough : null
         };
+        Themed(name, TextBlock.ForegroundProperty, "TextBrush");
+        var lines = new StackPanel { Margin = new Thickness(8, 3, 6, 2), Children = { name } };
+        if (end - start >= 40)
+        {
+            var time = new TextBlock { Text = $"{Clock(_gridDays[day], start)} – {Clock(_gridDays[day], end)}", FontSize = 11, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
+            Themed(time, TextBlock.ForegroundProperty, "TextBrush");
+            lines.Children.Add(time);
+        }
+
+        var tint = new Border
+        {
+            CornerRadius = new CornerRadius(5), Background = HexBrush(color, current ? 0.45 : draft ? 0.2 : 0.28), Child = lines,
+            BorderThickness = new Thickness(selected || current ? 1.6 : 1), BorderBrush = HexBrush(color, current ? 1 : 0.8)
+        };
+        if (selected) Themed(tint, Border.BorderBrushProperty, "TextBrush");
+        var block = new Border { CornerRadius = new CornerRadius(5), Child = tint, ClipToBounds = true, Opacity = selected || draft ? 1 : finished ? 0.5 : to <= now ? 0.62 : 1 };
+        Themed(block, Border.BackgroundProperty, "CardBrush");
         return block;
     }
 
@@ -644,7 +819,7 @@ public partial class MainWindow
         var fill = new Rectangle { RadiusX = 5, RadiusY = 5, StrokeThickness = 1.2, StrokeDashArray = new DoubleCollection { 3, 2 } };
         Themed(fill, Shape.StrokeProperty, "AccentBrush");
         Themed(fill, Shape.FillProperty, "CardBrush");
-        fill.Opacity = 0.9;
+        fill.Opacity = 0.55;
         grid.Children.Add(fill);
         var lines = new StackPanel { Margin = new Thickness(6, 2, 4, 2) };
         var title = new TextBlock { Text = "▶ " + entry.Title, FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -714,16 +889,16 @@ public partial class MainWindow
     }
 
     // The block being dragged out, moved or resized, drawn as the pointer travels.
-    private void ShowGhost(GestureState state)
+    private void ShowGhost(GestureState state, string? ghostColor = null)
     {
         if (_surface == null || _geometry == null) return;
         if (_ghost == null)
         {
-            _ghostText = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(6, 2, 4, 2), TextTrimming = TextTrimming.CharacterEllipsis };
+            _ghostText = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 3, 4, 2), TextTrimming = TextTrimming.CharacterEllipsis };
             _ghost = new Border { CornerRadius = new CornerRadius(5), IsHitTestVisible = false, Child = _ghostText, ClipToBounds = true, BorderThickness = new Thickness(1.5), BorderBrush = Brushes.White };
             _surface.Children.Add(_ghost);
         }
-        var color = state.Id != null && _events.FirstOrDefault(ev => ev.Id == state.Id) is { } existing ? existing.Color : _newEventColor;
+        var color = ghostColor ?? (state.Id != null && _events.FirstOrDefault(ev => ev.Id == state.Id) is { } existing ? existing.Color : _newEventColor);
         _ghost.Background = HexBrush(color, 0.75);
         _ghostText!.Text = $"{Clock(_gridDays[state.Day], state.StartMinute)} – {Clock(_gridDays[state.Day], state.EndMinute)}";
         var columnWidth = _geometry.ColumnWidth;
@@ -759,6 +934,7 @@ public partial class MainWindow
                 var day = _gridDays[result.Day];
                 ev.Start = day.AddMinutes(result.StartMinute);
                 ev.End = day.AddMinutes(result.EndMinute);
+                _snoozedBlocks.Remove(ev.Id);
                 _eventStore.Save(_events);
                 if (_editEvent?.Id == ev.Id) OpenEventEditor(ev.Clone(), false);
                 else RefreshCalendarPage();
@@ -777,13 +953,13 @@ public partial class MainWindow
     private TextBlock? _evDateText, _evError;
     private DateTime _evDate;
     private string _evColor = EventPalette.Colors[0];
-    private StackPanel? _evSwatches;
+    private System.Windows.Controls.Primitives.UniformGrid? _evSwatches;
 
     private void NewEventFromButton()
     {
-        var day = _calMode is CalendarMode.Day or CalendarMode.Week ? _calDay.Date : _calDay.Date;
-        var hour = day == DateTime.Today ? Math.Min(23, DateTime.Now.Hour + 1) : 9;
-        StartNewEvent(day.AddHours(hour), 60);
+        var day = _calDay.Date;
+        var slot = DayPlanner.NextFree(_events, day == DateTime.Today ? DateTime.Now : day.AddHours(9)); // the next free hour
+        StartNewEvent(slot?.Start ?? day.AddHours(9), slot is { } s ? (int)(s.End - s.Start).TotalMinutes : 60);
     }
 
     private void StartNewEvent(DateTime start, int minutes)
@@ -807,13 +983,14 @@ public partial class MainWindow
         ScrollToEvent(ev);
         RefreshCalendarPage();
         Dispatcher.BeginInvoke(() => { _evTitle?.Focus(); _evTitle?.SelectAll(); }, System.Windows.Threading.DispatcherPriority.Input);
+        Dispatcher.BeginInvoke(() => _evTitle?.ScrollToHome(), System.Windows.Threading.DispatcherPriority.Background); // selecting it all scrolls to its end
     }
 
     // Brings an event into view if the grid is scrolled to other hours.
     private void ScrollToEvent(CalendarEvent ev)
     {
-        var top = ev.Start.TimeOfDay.TotalHours * HourHeight;
-        if (_gridViewport > 0 && (top < _gridScroll || top + 60 > _gridScroll + _gridViewport)) _gridScroll = Math.Max(0, top - 2 * HourHeight);
+        var top = ev.Start.TimeOfDay.TotalHours * _hourHeight;
+        if (_gridViewport > 0 && (top < _gridScroll || top + 60 > _gridScroll + _gridViewport)) _gridScroll = Math.Max(0, top - 2 * _hourHeight);
     }
 
     private void CloseEventEditor()
@@ -888,7 +1065,7 @@ public partial class MainWindow
         panel.Children.Add(times);
 
         // Colors
-        _evSwatches = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        _evSwatches = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(-4, 0, -4, 12) };
         BuildSwatches();
         panel.Children.Add(_evSwatches);
 
@@ -905,6 +1082,8 @@ public partial class MainWindow
         System.Windows.Automation.AutomationProperties.SetAutomationId(_evError, "EventErrorText");
         panel.Children.Add(_evError);
 
+        if (!_editIsNew) panel.Children.Add(BuildEventActions(ev));
+
         var buttons = new DockPanel { LastChildFill = false };
         var save = new Button { Content = "Save", MinWidth = 84, Padding = new Thickness(12, 6, 12, 6), Style = (Style)FindResource("AccentButton") };
         save.SetValue(DockPanel.DockProperty, Dock.Right);
@@ -920,7 +1099,7 @@ public partial class MainWindow
         }
         panel.Children.Add(buttons);
 
-        var card = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(16), Width = 300, VerticalAlignment = VerticalAlignment.Top, Child = panel };
+        var card = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(16), VerticalAlignment = VerticalAlignment.Top, Child = panel };
         Themed(card, Border.BackgroundProperty, "CardBrush");
         Themed(card, Border.BorderBrushProperty, "SoftBorderBrush");
         _eventEditorPanel = card;
@@ -963,7 +1142,7 @@ public partial class MainWindow
             };
             var button = new Button
             {
-                Content = ring, Cursor = Cursors.Hand, Focusable = false, Margin = new Thickness(0, 0, 3, 0),
+                Content = ring, Cursor = Cursors.Hand, Focusable = false,
                 Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) },
                 ToolTip = EventPalette.Name(color)
             };
@@ -1002,12 +1181,13 @@ public partial class MainWindow
         ev.Color = _evColor;
         ev.Notes = string.IsNullOrWhiteSpace(_evNotes?.Text) ? null : _evNotes!.Text.Trim();
 
+        RefreshEvents(); // another computer may have added to it while this was open
         var index = _events.FindIndex(x => x.Id == ev.Id);
         if (index >= 0) _events[index] = ev;
         else _events.Add(ev);
+        _snoozedBlocks.Remove(ev.Id);
         _eventStore.Save(_events);
         _calDay = ev.Start.Date;
-        _lastDeletedEvent = null;
 
         ScrollToEvent(ev);
         CloseEventEditor();
@@ -1015,27 +1195,28 @@ public partial class MainWindow
 
     private void DeleteEvent()
     {
-        if (_editEvent == null) return;
-        var id = _editEvent.Id;
-        _lastDeletedEvent = _events.FirstOrDefault(x => x.Id == id);
-        _events.RemoveAll(x => x.Id == id);
-        _eventStore.Save(_events);
-        CloseEventEditor();
+        if (_editEvent == null || _events.FirstOrDefault(x => x.Id == _editEvent.Id) is not { } ev) return;
+        _editEvent = null;
+        _eventEditorPanel = null;
+        RemoveEvent(ev);
     }
 
-    private void UndoDeleteEvent()
+    private void RemoveEvent(CalendarEvent ev)
     {
-        if (_lastDeletedEvent == null) return;
-        _events.Add(_lastDeletedEvent);
-        _eventStore.Save(_events);
-        _calDay = _lastDeletedEvent.Start.Date;
-        _lastDeletedEvent = null;
-        RefreshCalendarPage();
+        _events.RemoveAll(x => x.Id == ev.Id);
+        SaveEvents();
+        ShowUndo($"Deleted “{(ev.Title.Length == 0 ? "(No title)" : ev.Title)}”", () =>
+        {
+            _events.Add(ev);
+            SaveEvents();
+        });
     }
 
     // ---------- Timeline (Notion-style) ----------
 
     private ScrollViewer? _timelineScroll;
+    private readonly List<(TextBlock Name, double Left, double Width)> _timelineNames = new(); // the names written inside bars
+    private readonly List<(TextBlock Label, double Left)> _timelineLabels = new(); // the names beside bars
 
     // Bars across a date ruler: tasks from when they were added to when they're due, events on
     // their day, and the days you worked. A red line marks today.
@@ -1098,6 +1279,8 @@ public partial class MainWindow
             }
         }
         var headings = new List<TextBlock>();
+        _timelineNames.Clear();
+        _timelineLabels.Clear();
         var y = 10.0;
         foreach (var section in sections)
         {
@@ -1130,11 +1313,15 @@ public partial class MainWindow
         }
 
         var bodyScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = canvas };
+        bodyScroll.Resources[SystemColors.ControlBrushKey] = Brushes.Transparent; // the corner where the two bars meet
         bodyScroll.ScrollChanged += (_, e) =>
         {
             var offset = bodyScroll.HorizontalOffset;
             rulerScroll.ScrollToHorizontalOffset(offset);
             foreach (var heading in headings) Canvas.SetLeft(heading, offset + 8); // section titles stay in view
+            foreach (var (name, left, across) in _timelineNames) // and so does the name of a bar that began before the left edge
+                name.Margin = new Thickness(8 + Math.Clamp(offset - left, 0, Math.Max(0, across - 90)), 0, 6, 0);
+            foreach (var (label, left) in _timelineLabels) Canvas.SetLeft(label, Math.Max(left, offset + 10)); // a row always says what it is
             var leftDay = from.AddDays((int)Math.Min(days - 1, offset / TimelineDayWidth));
             sticky.Text = leftDay.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
             Canvas.SetLeft(sticky, offset + 6);
@@ -1183,6 +1370,7 @@ public partial class MainWindow
             else if (bar.Done) Themed(text, TextBlock.ForegroundProperty, "MutedTextBrush");
             if (bar.Done) text.TextDecorations = TextDecorations.Strikethrough;
             pill.Child = text;
+            if (!work) _timelineNames.Add((text, x, barWidth));
         }
         Canvas.SetLeft(pill, x + 2);
         Canvas.SetTop(pill, y + 5);
@@ -1199,6 +1387,7 @@ public partial class MainWindow
             Themed(name, TextBlock.ForegroundProperty, bar.Done ? "MutedTextBrush" : "TextBrush");
             if (bar.Done) name.TextDecorations = TextDecorations.Strikethrough;
             Canvas.SetLeft(name, x + barWidth + 10);
+            _timelineLabels.Add((name, x + barWidth + 10));
             Canvas.SetTop(name, y + rowHeight / 2 - 9);
             canvas.Children.Add(name);
         }

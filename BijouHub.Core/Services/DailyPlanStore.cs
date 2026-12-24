@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using BijouHub.Models;
 
 namespace BijouHub.Services;
@@ -14,7 +15,8 @@ namespace BijouHub.Services;
 public class DailyPlanStore
 {
     private const int KeepDays = 120;
-    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+    // Compact: this file is rewritten on every tick and star, and goes up to the cloud each time.
+    private static readonly JsonSerializerOptions WriteOptions = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     private readonly string _filePath = Path.Combine(DataPaths.SyncDir, "daily.json");
     private readonly object _gate = new();
@@ -22,6 +24,7 @@ public class DailyPlanStore
     private (DateTime Written, long Length) _cacheKey;
     private string? _pendingJson;
     private Task _writer = Task.CompletedTask;
+    private bool _retrying;
 
     public static string Key(DateTime day) => day.ToString("yyyy-MM-dd");
 
@@ -32,22 +35,23 @@ public class DailyPlanStore
             // Unwritten changes are newer than the file.
             if (_cache != null && (_pendingJson != null || !_writer.IsCompleted)) return _cache;
 
+            // No file now that there was one: its folder is gone for a moment, so what's known stays.
             var info = new FileInfo(_filePath);
-            if (!info.Exists) return _cache = new List<DailyPlan>();
-
-            var key = (info.LastWriteTimeUtc, info.Length);
+            var key = info.Exists ? (info.LastWriteTimeUtc, info.Length) : _cacheKey;
             if (_cache != null && key == _cacheKey) return _cache;
 
+            var json = _cache == null ? SyncedFile.ReadOrThrow(_filePath) : SyncedFile.Read(_filePath);
+            if (json == null) return _cache!;
             try
             {
-                _cache = JsonSerializer.Deserialize<List<DailyPlan>>(File.ReadAllText(_filePath)) ?? new List<DailyPlan>();
+                if (json.Length > 0) _cache = JsonSerializer.Deserialize<List<DailyPlan>>(json);
             }
             catch (JsonException)
             {
-                _cache = new List<DailyPlan>();
+                if (_cache == null) SyncedFile.KeepDamaged(_filePath);
             }
             _cacheKey = key;
-            return _cache;
+            return _cache ??= new List<DailyPlan>();
         }
     }
 
@@ -57,42 +61,54 @@ public class DailyPlanStore
         return LoadAll().FirstOrDefault(p => p.Date == key) ?? new DailyPlan { Date = key };
     }
 
-    // Unfinished goals from the most recent earlier day that had any — what "carry over" offers.
-    public (string Date, List<DailyGoal> Goals)? LatestUnfinishedBefore(DateTime day)
+    // What a new day starts with: every unfinished task from the last day that had any. Moved, not
+    // copied, so a task is only ever open on the newest day: one deleted later doesn't come back, and
+    // the file doesn't fill up with a copy of the whole list for every day. `today` is the day's plan
+    // as loaded; it's marked, so opening BijouHub again that day takes nothing twice.
+    public List<DailyGoal> TakeUnfinished(DailyPlan today)
     {
-        var key = Key(day);
-        var previous = LoadAll()
-            .Where(p => string.CompareOrdinal(p.Date, key) < 0 && p.Goals.Count > 0)
-            .OrderByDescending(p => p.Date)
-            .FirstOrDefault();
-        if (previous == null) return null;
-
-        // Goals planned for a later day aren't leftovers: they move over on their own (PlannedFor).
-        var open = previous.Goals.Where(g => !g.Done && !g.IsPlannedAfter(previous.Date)).ToList();
-        return open.Count == 0 ? null : (previous.Date, open);
-    }
-
-    // Moves goals an earlier day planned for this day (or later) out of that day: what a new day
-    // starts with. Moved, not copied, so one deleted later doesn't come back.
-    public List<DailyGoal> TakePlannedFor(DateTime day)
-    {
-        var key = Key(day);
         lock (_gate)
         {
-            var previous = LoadAll()
-                .Where(p => string.CompareOrdinal(p.Date, key) < 0 && p.Goals.Count > 0)
-                .OrderByDescending(p => p.Date)
-                .FirstOrDefault();
-            var planned = previous?.Goals.Where(g => !g.Done && g.Due != null && string.CompareOrdinal(g.Due, key) >= 0).ToList()
-                ?? new List<DailyGoal>();
-            if (planned.Count > 0)
+            var earlier = LoadAll().Where(p => string.CompareOrdinal(p.Date, today.Date) < 0).OrderByDescending(p => p.Date, StringComparer.Ordinal).ToList();
+            var ids = today.Goals.Select(g => g.Id).Concat(today.Goals.Select(g => g.CarriedFromId).OfType<string>()).ToHashSet();
+            var tasks = today.Goals.Select(g => g.TaskId).OfType<string>().ToHashSet();
+            var taken = new List<DailyGoal>();
+
+            void Take(DailyPlan plan, Func<DailyGoal, bool> which)
             {
-                previous!.Goals.RemoveAll(planned.Contains);
-                SaveDay(previous);
+                var open = plan.Goals.Where(g => !g.Done && which(g)).ToList();
+                taken.AddRange(open.Where(g => ids.Add(g.Id) && (g.TaskId == null || tasks.Add(g.TaskId))));
+                plan.Goals.RemoveAll(open.Contains);
             }
-            return planned;
+
+            if (!today.CarryOverHandled && earlier.FirstOrDefault(p => p.Goals.Count > 0) is { } previous) Take(previous, _ => true);
+            // Tasks dated ahead used to wait in the day they were written down on, however long ago.
+            foreach (var plan in earlier) Take(plan, g => g.TaskId == null && string.CompareOrdinal(g.Due, today.Date) >= 0);
+            today.CarryOverHandled = true;
+            DropOldCopies(earlier);
+            return taken;
         }
     }
+
+    // Until 1.53 every day kept its own copy of every open task. The ones on Google are only copies
+    // (Google has the task), and a stale one could show up on the calendar as still due. The file as
+    // it was is kept once, on this computer.
+    private void DropOldCopies(List<DailyPlan> earlier)
+    {
+        if (!earlier.Any(p => p.Goals.Any(IsOldCopy))) return;
+        try
+        {
+            var backup = Path.Combine(DataPaths.LocalDir, "daily-before-1.53.json");
+            if (!File.Exists(backup)) File.Copy(_filePath, backup);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return; // no safe copy, no clearing out
+        }
+        foreach (var plan in earlier) plan.Goals.RemoveAll(IsOldCopy);
+    }
+
+    private static bool IsOldCopy(DailyGoal goal) => !goal.Done && goal.TaskId != null;
 
     public void SaveDay(DailyPlan plan)
     {
@@ -103,8 +119,9 @@ public class DailyPlanStore
             all.Add(plan);
 
             // Old days are only useful for carry-over and a glance back; don't let the file grow forever.
+            // One with notes stays: those can't be made again.
             var cutoff = Key(DateTime.Today.AddDays(-KeepDays));
-            _cache = all.Where(p => string.CompareOrdinal(p.Date, cutoff) >= 0).OrderBy(p => p.Date).ToList();
+            _cache = all.Where(p => string.CompareOrdinal(p.Date, cutoff) >= 0 || !string.IsNullOrWhiteSpace(p.Notes)).OrderBy(p => p.Date, StringComparer.Ordinal).ToList();
 
             // Serialized here, on the caller's thread, so the snapshot matches what's on screen.
             _pendingJson = JsonSerializer.Serialize(_cache, WriteOptions);
@@ -145,17 +162,28 @@ public class DailyPlanStore
                     if (_pendingJson == null) _cacheKey = (info.LastWriteTimeUtc, info.Length);
                 }
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Drive busy or offline: keep it for the next save or Flush, unless something newer replaced it.
-                lock (_gate) _pendingJson ??= json;
+                // Drive busy or offline: keep it, unless something newer replaced it, and try again shortly.
+                lock (_gate)
+                {
+                    _pendingJson ??= json;
+                    if (_retrying) return;
+                    _retrying = true;
+                }
+                _ = RetryAsync();
                 return;
             }
-            catch (UnauthorizedAccessException)
-            {
-                lock (_gate) _pendingJson ??= json;
-                return;
-            }
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        await Task.Delay(SyncedFile.RetryAfter).ConfigureAwait(false);
+        lock (_gate)
+        {
+            _retrying = false;
+            if (_pendingJson != null && _writer.IsCompleted) _writer = Task.Run(WritePending);
         }
     }
 }

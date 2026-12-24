@@ -20,6 +20,18 @@ public class AppSettings
     // The project's goals on the timer page are folded shut.
     public bool SessionGoalsHidden { get; set; }
 
+    // Home's fold-away sections, by name: true is folded. One that isn't here is as it comes (folded).
+    public Dictionary<string, bool> HomeFolds { get; set; } = new();
+
+    // The calendar view last used ("Day", "Week", "Month", "Timeline"), so it opens there again.
+    public string CalendarView { get; set; } = "Day";
+
+    // The tasks beside the day on the calendar (to drag onto it) are put away.
+    public bool PlanTrayHidden { get; set; }
+
+    // A quiet card when a block on the calendar starts.
+    public bool BlockReminders { get; set; } = true;
+
     // Session music plays the work (or break) playlists in random order instead of the list's.
     public bool ShuffleWorkMusic { get; set; }
     public bool ShuffleBreakMusic { get; set; }
@@ -117,6 +129,7 @@ public class WidgetSettings
 
 public class AppSettingsStore
 {
+    private static string? _known; // the settings as last read or saved, for when the file is busy for a moment
     private readonly string _filePath;
 
     public AppSettingsStore()
@@ -127,22 +140,29 @@ public class AppSettingsStore
 
     public AppSettings Load()
     {
-        if (!File.Exists(_filePath))
-            return new AppSettings();
-
+        var json = SyncedFile.Read(_filePath) ?? _known;
+        if (string.IsNullOrWhiteSpace(json)) return new AppSettings();
         try
         {
-            var json = File.ReadAllText(_filePath);
-            return JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            _known = json;
+            return settings;
         }
-        catch
+        catch (JsonException)
         {
-            return new AppSettings();
+            if (_known == null)
+            {
+                SyncedFile.KeepDamaged(_filePath);
+                _known = "{}";
+            }
+            return JsonSerializer.Deserialize<AppSettings>(_known)!;
         }
     }
 
     public void Save(AppSettings settings)
     {
-        AtomicFile.WriteAllText(_filePath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+        var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+        AtomicFile.WriteAllText(_filePath, json);
+        _known = json;
     }
 }

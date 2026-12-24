@@ -2,18 +2,20 @@ using System.Windows;
 
 namespace BijouHub.Views;
 
-// A goal's time has come: a small always-on-top card in the corner, seen even with another app
-// in front. Doesn't steal focus.
+// A goal's (or a calendar block's) time has come: a small always-on-top card in the corner, seen even
+// with another app in front. Doesn't steal focus.
 public partial class ReminderWindow : Window
 {
     public event Action? DoneRequested;
     public event Action? SnoozeRequested;
 
-    public ReminderWindow(string task, string when)
+    public ReminderWindow(string task, string when, string done = "Done", string snooze = "Snooze 10 min")
     {
         InitializeComponent();
         TaskText.Text = task;
         WhenText.Text = when;
+        DoneButton.Content = done;
+        SnoozeButton.Content = snooze;
         Loaded += (_, _) =>
         {
             var area = SystemParameters.WorkArea;

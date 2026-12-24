@@ -19,8 +19,8 @@ public partial class MainWindow
         SessionTaskPicker.DoneClicked += SessionTask_Done;
     }
 
-    // Today's open tasks, whichever tab or list they're on.
-    private List<DailyGoal> OpenTasksToday() => _dailyGoals.Where(g => !g.Done && !g.IsPlannedAfter(TodayKey)).ToList();
+    // The open tasks that could be worked on today, whichever list they're on: My Day's first.
+    private List<DailyGoal> OpenTasksToday() => _dailyGoals.Where(g => !g.Done && (OnMyDay(g) || !g.IsPlannedAfter(TodayKey))).OrderBy(g => OnMyDay(g) ? 0 : 1).ToList();
 
     private void RefreshSessionTaskPickers()
     {
@@ -44,11 +44,11 @@ public partial class MainWindow
         RefreshSessionTaskPickers();
     }
 
-    // A new task added from the timer: it goes on today's list (in the session's project, if there is one) and becomes the picked one.
+    // A new task added from the timer: it goes on My Day (in the session's project, if there is one) and becomes the picked one.
     private void SessionTask_Added(string text)
     {
         LoadDailyPlan(); // past midnight, it belongs to the new day
-        var goal = new DailyGoal { Text = text, Group = EditingGroup, ProjectId = _activeProject?.Id, ProjectName = _activeProject?.Name };
+        var goal = new DailyGoal { Text = text, Group = EditingGroup, ProjectId = _activeProject?.Id, ProjectName = _activeProject?.Name, MyDay = TodayKey };
         AddDailyGoal(goal);
         _activeTask = goal;
         UpdateDailyProgress();

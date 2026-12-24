@@ -79,7 +79,7 @@
     <CornerRadius x:Key="FxPopupRadius">8</CornerRadius>
     <DropShadowEffect x:Key="FxPopupShadow" x:Shared="False" Color="#000000" BlurRadius="22" ShadowDepth="8" Opacity="0.6" Direction="270"/>
     <SolidColorBrush x:Key="FxCheckBrush" Color="#0F1116"/>
-    <SolidColorBrush x:Key="FxCheckEdgeBrush" Color="#3A3F4A"/>
+    <SolidColorBrush x:Key="FxCheckEdgeBrush" Color="#5B6070"/>
     <SolidColorBrush x:Key="FxCheckOnBrush" Color="#4FD1C5"/>
     <SolidColorBrush x:Key="FxCheckOnEdgeBrush" Color="#4FD1C5"/>
     <SolidColorBrush x:Key="FxCheckMarkBrush" Color="#06120F"/>

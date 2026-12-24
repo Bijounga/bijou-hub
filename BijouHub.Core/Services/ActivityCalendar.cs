@@ -5,9 +5,11 @@ namespace BijouHub.Services;
 public enum ActivityKind { Due, Done, Session, Event }
 
 // One dated thing for the Calendar and the Timeline: a task that's due, a task that was finished,
-// or a work session. `At` is the time of day when there is one.
+// or a work session. `At` is the time of day when there is one. `Finished` is for an event set aside
+// for a task that's done since.
 public record ActivityEntry(
-    DateTime Day, DateTime? At, ActivityKind Kind, string Title, string? Detail, string? Color, bool Overdue = false, int Seconds = 0, string? SourceId = null)
+    DateTime Day, DateTime? At, ActivityKind Kind, string Title, string? Detail, string? Color, bool Overdue = false, int Seconds = 0, string? SourceId = null,
+    bool Finished = false)
 {
     // Where the entry sits within its day: timed ones in order, untimed ones after.
     public TimeSpan SortTime => At?.TimeOfDay ?? new TimeSpan(23, 59, 59);
@@ -30,18 +32,23 @@ public static class ActivityCalendar
         DateTime now)
     {
         var entries = new List<ActivityEntry>();
+        var goals = DistinctGoals(liveGoals, plans).ToList();
+        var shown = events.Where(e => e.Start.Date >= from.Date && e.Start.Date <= to.Date).ToList();
+        var doneKeys = goals.Where(g => g.Done).Select(g => g.StableKey).ToHashSet();
+        // A task with time set aside for it on a day is on that day once, as its block.
+        var blocked = shown.Where(e => e.TaskKey != null).Select(e => (e.Start.Date, e.TaskKey!)).ToHashSet();
 
-        foreach (var goal in DistinctGoals(liveGoals, plans))
+        foreach (var goal in goals)
         {
             var color = projectColor(goal.ProjectId);
             var detail = goal.ProjectName;
 
             if (goal.Done)
             {
-                if (goal.CompletedAt is { } finished && finished.Date >= from.Date && finished.Date <= to.Date)
+                if (goal.CompletedAt is { } finished && finished.Date >= from.Date && finished.Date <= to.Date && !blocked.Contains((finished.Date, goal.StableKey)))
                     entries.Add(new ActivityEntry(finished.Date, finished, ActivityKind.Done, goal.Text, detail, color));
             }
-            else if (DueText.Day(goal.Due) is { } due && due >= from.Date && due <= to.Date)
+            else if (DueText.Day(goal.Due) is { } due && due >= from.Date && due <= to.Date && !blocked.Contains((due, goal.StableKey)))
             {
                 var overdue = DueText.Chip(goal, due, now).Overdue;
                 entries.Add(new ActivityEntry(due, goal.DueAt, ActivityKind.Due, goal.Text, detail, color, overdue));
@@ -56,11 +63,9 @@ public static class ActivityCalendar
             entries.Add(new ActivityEntry(session.StartTime.Date, session.StartTime, ActivityKind.Session, title, detail, projectColor(session.ProjectId), false, session.ActiveSeconds));
         }
 
-        foreach (var e in events)
-        {
-            if (e.Start.Date < from.Date || e.Start.Date > to.Date) continue;
-            entries.Add(new ActivityEntry(e.Start.Date, e.Start, ActivityKind.Event, e.Title.Length == 0 ? "(No title)" : e.Title, null, e.Color, false, e.Minutes * 60, e.Id));
-        }
+        foreach (var e in shown)
+            entries.Add(new ActivityEntry(e.Start.Date, e.Start, ActivityKind.Event, e.Title.Length == 0 ? "(No title)" : e.Title, null, e.Color, false, e.Minutes * 60, e.Id,
+                e.TaskKey != null && doneKeys.Contains(e.TaskKey)));
 
         return entries.OrderBy(e => e.Day).ThenBy(e => e.SortTime).ToList();
     }
@@ -72,8 +77,12 @@ public static class ActivityCalendar
         var seenIds = new HashSet<string>();
         var seenTasks = new HashSet<string>();
         foreach (var goal in liveGoals.Concat(plans.OrderByDescending(p => p.Date, StringComparer.Ordinal).SelectMany(p => p.Goals)))
-            if (seenIds.Add(goal.Id) && (goal.TaskId == null || seenTasks.Add(goal.TaskId)))
-                yield return goal;
+        {
+            var isNew = seenIds.Add(goal.Id) && (goal.TaskId == null || seenTasks.Add(goal.TaskId));
+            // The earlier day's copy of a task that was carried over is the same task.
+            if (goal.CarriedFromId != null) seenIds.Add(goal.CarriedFromId);
+            if (isNew) yield return goal;
+        }
     }
 
     // The 6×7 grid of days a month view shows, starting on `firstDayOfWeek`.
@@ -126,7 +135,7 @@ public static class TimelineModel
             tasks.Add(new TimelineRow(new List<TimelineBar> { new(start, end.Value, goal.Text, goal.ProjectName, projectColor(goal.ProjectId), TimelineKind.Task, goal.Done, overdue) }));
         }
         if (tasks.Count > 0)
-            sections.Add(new TimelineSection("Tasks", tasks.OrderBy(r => r.Bars[0].Start).ThenBy(r => r.Bars[0].End).ToList()));
+            sections.Add(new TimelineSection("Tasks", tasks.OrderBy(r => r.Bars[0].Done).ThenBy(r => r.Bars[0].Start).ThenBy(r => r.Bars[0].End).ToList()));
 
         // Events: one bar on the day.
         var eventRows = events

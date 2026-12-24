@@ -13,10 +13,12 @@ using BijouHub.Services.GoogleTasks;
 
 namespace BijouHub.Mac;
 
-// The pop-out task list: today's open tasks in a small always-on-top window, with the same section
-// tabs as Home, and a switch to a calendar view (a day agenda with a week strip). Same behavior as Windows.
+// The pop-out task list: the open tasks in a small always-on-top window, with a tab for My Day and one
+// per section, and a switch to a calendar view (a day agenda with a week strip). Same behavior as Windows.
 public partial class MainWindow
 {
+    private const string MyDayScope = "MY DAY";
+
     private TasksPopoutWindow? _tasksPopout;
     private string _popoutScope = AllScope;
     private bool _popoutCalendar;
@@ -47,8 +49,8 @@ public partial class MainWindow
         window.AddRequested += text =>
         {
             LoadDailyPlan(); // past midnight, it belongs to the new day
-            var group = !GoogleMode || _popoutScope == AllScope ? EditingGroup : _popoutScope;
-            AddDailyGoal(new DailyGoal { Text = text, Group = group });
+            var group = !GoogleMode || _popoutScope is AllScope or MyDayScope ? EditingGroup : _popoutScope;
+            AddDailyGoal(new DailyGoal { Text = text, Group = group, MyDay = _popoutScope == MyDayScope ? TodayKey : null });
             UpdateDailyProgress();
             RefreshTasksPopout();
         };
@@ -71,7 +73,7 @@ public partial class MainWindow
     }
 
     private bool PopoutInScope(DailyGoal goal) =>
-        !GoogleMode || _popoutScope == AllScope || GoogleGoalsSync.GroupOf(goal) == _popoutScope;
+        _popoutScope == MyDayScope ? OnMyDay(goal) : !GoogleMode || _popoutScope == AllScope || GoogleGoalsSync.GroupOf(goal) == _popoutScope;
 
     private Button PopoutModeTab(string icon, string tooltip, string automationName, bool selected, Action click)
     {
@@ -93,7 +95,7 @@ public partial class MainWindow
     {
         if (_tasksPopout is not { } window) return;
         var groups = ScopeGroups();
-        if (_popoutScope != AllScope && !groups.Contains(_popoutScope)) _popoutScope = EditingGroup;
+        if (_popoutScope is not (AllScope or MyDayScope) && !groups.Contains(_popoutScope)) _popoutScope = EditingGroup;
 
         // Tasks / Calendar are a pair of icon tabs, so they read as a different thing from the pills below.
         var tabs = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
@@ -118,7 +120,7 @@ public partial class MainWindow
         window.TasksHost.Children.Clear();
         // Tasks with a pace sit at the top, whichever tab is open, so they don't get lost; the tabbed list is the rest.
         var paced = _dailyGoals.Where(g => !g.Done && !g.IsPlannedAfter(TodayKey) && g.HasPace).ToList();
-        var rows = _dailyGoals.Where(g => !g.Done && !g.IsPlannedAfter(TodayKey) && !g.HasPace && PopoutInScope(g)).ToList();
+        var rows = _dailyGoals.Where(g => !g.Done && (_popoutScope == MyDayScope || !g.IsPlannedAfter(TodayKey)) && !g.HasPace && PopoutInScope(g)).ToList();
         if (paced.Count > 0)
         {
             window.TasksHost.Children.Add(new TextBlock { Text = "PACE", FontSize = 10, Margin = new Thickness(0, 0, 0, 4), Foreground = Brush("MutedTextBrush") });
@@ -177,20 +179,20 @@ public partial class MainWindow
         RefreshTasksPopout();
     }
 
-    // The Home tabs: All first, then Editing / Life / Study / Other. With no Google connection there's one list, so no tabs.
+    // All first, then My Day, then Editing / Life / Study / Other (with no Google connection there's just the one list).
     private void BuildPopoutTabs(TasksPopoutWindow window, IReadOnlyList<string> groups)
     {
-        if (!GoogleMode) return;
         var tabs = new WrapPanel();
-        foreach (var scope in groups.Prepend(AllScope))
+        foreach (var scope in (GoogleMode ? groups : Array.Empty<string>()).Prepend(MyDayScope).Prepend(AllScope))
         {
-            var count = _dailyGoals.Count(g => !g.Done && !g.IsPlannedAfter(TodayKey) && (scope == AllScope || GoogleGoalsSync.GroupOf(g) == scope));
+            var count = _dailyGoals.Count(g => !g.Done && (scope == MyDayScope ? OnMyDay(g) : !g.IsPlannedAfter(TodayKey) && (scope == AllScope || GoogleGoalsSync.GroupOf(g) == scope)));
             var s = scope;
-            var pill = CalPill($"{GroupLabel(scope)}  {count}", _popoutScope == scope, () =>
+            var name = scope == MyDayScope ? "My Day" : GroupLabel(scope);
+            var pill = CalPill($"{name}  {count}", _popoutScope == scope, () =>
             {
                 _popoutScope = s;
                 RefreshTasksPopout();
-            }, $"Popout {GroupLabel(scope)} tab");
+            }, $"Popout {name} tab");
             pill.Margin = new Thickness(0, 0, 6, 6);
             tabs.Children.Add(pill);
         }
@@ -204,6 +206,7 @@ public partial class MainWindow
         var today = CalPill("Today", false, () => { _popoutDay = DateTime.Today; RefreshTasksPopout(); }, "Popout today");
         var prev = CalPill("‹", false, () => ShiftPopoutDay(-1), "Popout previous day");
         prev.Margin = new Thickness(0);
+        next.Margin = today.Margin = new Thickness(6, 0, 0, 0);
         var title = new TextBlock
         {
             Text = DayHeading(_popoutDay), FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center,
@@ -222,7 +225,7 @@ public partial class MainWindow
         // The week strip: a button per day, with a dot when something's on it.
         var first = CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
         var weekStart = _popoutDay.Date.AddDays(-(((int)_popoutDay.DayOfWeek - (int)first + 7) % 7));
-        _events = _eventStore.Load();
+        RefreshEvents();
         var counts = CalendarEntries(weekStart, weekStart.AddDays(6)).GroupBy(e => e.Day).ToDictionary(g => g.Key, g => g.Count());
         var strip = new UniformGrid { Rows = 1 };
         for (var i = 0; i < 7; i++)

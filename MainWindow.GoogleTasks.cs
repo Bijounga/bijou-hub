@@ -88,7 +88,6 @@ public partial class MainWindow
         {
             SetSyncState(SyncState.Off);
             RefreshGoalScope();
-            RefreshCarryOver();
             RefreshDailyProjectCombo();
         }
     }
@@ -123,7 +122,6 @@ public partial class MainWindow
         ApplyRemoteGoals(fetched);
         _lastGoogleRefresh = DateTime.Now;
         SetSyncState(SyncState.Synced);
-        RefreshCarryOver();
         RefreshDailyProjectCombo();
 
         // Goals added while offline (or before connecting) go up now.
@@ -212,9 +210,16 @@ public partial class MainWindow
             try
             {
                 if (goal.TaskId != null || !_dailyGoals.Contains(goal)) return;
+                var key = goal.StableKey;
                 await sync.CreateAsync(goal);
+                if (_dailyGoals.Contains(goal))
+                {
+                    RekeyTask(key, goal);
+                    return;
+                }
                 // Deleted while it was being created — remove the copy that just landed on Google.
-                if (!_dailyGoals.Contains(goal)) await sync.DeleteAsync(goal);
+                await sync.DeleteAsync(goal);
+                goal.TaskId = null; // so undoing the delete makes it again
             }
             finally
             {

@@ -14,11 +14,17 @@ public class CalendarEvent
 
     public string? Notes { get; set; }
 
+    // Time set aside for a task: which one (DailyGoal.StableKey), and the project it's for, so the
+    // block can start a session and shows when the task is done. Null for anything else.
+    public string? TaskKey { get; set; }
+    public string? ProjectId { get; set; }
+
     public int Minutes => (int)Math.Round((End - Start).TotalMinutes);
 
     public CalendarEvent Clone() => new()
     {
-        Id = Id, Title = Title, Start = Start, End = End, Color = Color, Notes = Notes
+        Id = Id, Title = Title, Start = Start, End = End, Color = Color, Notes = Notes,
+        TaskKey = TaskKey, ProjectId = ProjectId
     };
 
     public override string ToString() => Title;

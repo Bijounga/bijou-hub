@@ -4,14 +4,16 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using BijouHub.Models;
+using BijouHub.Services;
 using BijouHub.Services.GoogleTasks;
 using BijouHub.Views;
 
 namespace BijouHub;
 
-// Tabs over the goal list, one per Google Tasks list group ("EDITING - …", "STUDY - …",
-// "LIFE - …", lists without a prefix as "Other") plus "All", so tasks kept for other apps are a
-// click — or Ctrl+Tab — away. Local-only goals (no Google connection) have no tabs.
+// Tabs over Tomorrow, Upcoming and My Day's suggestions, one per Google Tasks list group
+// ("EDITING - …", "STUDY - …", "LIFE - …", lists without a prefix as "Other") plus "All", so tasks
+// kept for other apps are a click — or Ctrl+Tab — away. My Day itself takes from all of them.
+// Local-only goals (no Google connection) have no tabs.
 public partial class MainWindow
 {
     private const string AllScope = "*";
@@ -42,7 +44,18 @@ public partial class MainWindow
         DailyCompletedToggle.Visibility = done > 0 ? Visibility.Visible : Visibility.Collapsed;
         DailyCompletedText.Text = $"{(_showCompleted ? "▾" : "▸")}  Completed  {done}";
         DailyDoneList.Visibility = _showCompleted && done > 0 ? Visibility.Visible : Visibility.Collapsed;
-        DailyGoalsList.Visibility = _dailyGoals.Any(g => !g.Done && InScope(g)) ? Visibility.Visible : Visibility.Collapsed;
+
+        var any = _dailyGoals.Any(g => (!g.Done || g.IsLeaving) && InScope(g));
+        DailyGoalsList.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        MyDayEmptyText.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        MyDayEmptyText.Text = _dayView switch
+        {
+            DayView.Tomorrow => "Nothing planned for tomorrow yet.",
+            DayView.Upcoming => "Nothing dated after tomorrow.",
+            _ when done > 0 => "All done.",
+            _ when _dailyGoals.Any(g => !g.Done && !g.IsPlannedAfter(TodayKey)) => "Nothing picked yet. Click a task below to put it on today.",
+            _ => "Nothing here yet. Type a task and press Enter."
+        };
     }
 
     private void DailyCompletedToggle_Click(object sender, RoutedEventArgs e) => ToggleShowCompleted();
@@ -53,18 +66,19 @@ public partial class MainWindow
         _goalScope = EditingGroup; // always opens on Editing, whichever tab was last used
         // Open goals in the list; finished ones in the Completed section below it.
         var open = (ListCollectionView)CollectionViewSource.GetDefaultView(_dailyGoals);
-        open.Filter = item => item is DailyGoal goal && InScope(goal) && !goal.Done;
-        _homeDone = new ListCollectionView(_dailyGoals) { Filter = item => item is DailyGoal goal && InScope(goal) && goal.Done };
+        open.Filter = item => item is DailyGoal goal && InScope(goal) && (!goal.Done || goal.IsLeaving);
+        _homeDone = new ListCollectionView(_dailyGoals) { Filter = item => item is DailyGoal goal && InScope(goal) && goal.Done && !goal.IsLeaving };
         foreach (var view in new[] { open, _homeDone })
         {
-            view.IsLiveFiltering = true; // ticking a goal moves it between the two at once
-            view.LiveFilteringProperties.Add(nameof(DailyGoal.Done));
+            view.IsLiveFiltering = true; // ticking a goal moves it between the two by itself
+            foreach (var property in new[] { nameof(DailyGoal.Done), nameof(DailyGoal.IsLeaving), nameof(DailyGoal.MyDay), nameof(DailyGoal.NotMyDay), nameof(DailyGoal.Due) })
+                view.LiveFilteringProperties.Add(property);
         }
         DailyDoneList.ItemsSource = _homeDone;
     }
 
     private bool InScope(DailyGoal goal) =>
-        InDay(goal) && (!GoogleMode || _goalScope == AllScope || GoogleGoalsSync.GroupOf(goal) == _goalScope);
+        InDay(goal) && (_dayView == DayView.Today || !GoogleMode || _goalScope == AllScope || GoogleGoalsSync.GroupOf(goal) == _goalScope);
 
     private IReadOnlyList<string> ScopeGroups()
     {
@@ -104,7 +118,9 @@ public partial class MainWindow
 
     private string? ChipFor(DailyGoal goal)
     {
-        if (!GoogleMode || _goalScope != AllScope) return goal.ProjectName;
+        if (!GoogleMode) return goal.ProjectName;
+        // My Day takes from every list, so a task there says which one it's on (unless it's an editing one: those are the usual).
+        if (_goalScope != AllScope && (_dayView != DayView.Today || GoogleGoalsSync.GroupOf(goal) == EditingGroup)) return goal.ProjectName;
         var label = GroupLabel(GoogleGoalsSync.GroupOf(goal));
         return goal.ProjectName == null ? label : $"{label} · {goal.ProjectName}";
     }
@@ -112,16 +128,25 @@ public partial class MainWindow
     private void BuildScopeTabs(IReadOnlyList<string> groups)
     {
         GoalScopeTabs.Children.Clear();
-        if (!GoogleMode)
+        var picking = _dayView == DayView.Today;
+        if (!GoogleMode || (picking && !SuggestionsOpen))
         {
             GoalScopeTabs.Visibility = Visibility.Collapsed;
             return;
         }
         GoalScopeTabs.Visibility = Visibility.Visible;
+        var host = picking ? ScopeHostSuggest : ScopeHostTop;
+        if (host.Content != GoalScopeTabs)
+        {
+            ScopeHostTop.Content = ScopeHostSuggest.Content = null;
+            host.Content = GoalScopeTabs;
+        }
 
+        // On My Day they sort through what could still go on it, so that's what they count.
+        var shown = picking ? MyDay.Suggest(_dailyGoals, TodayKey).Select(s => s.Goal).ToList() : _dailyGoals.Where(g => !g.Done && InDay(g)).ToList();
         foreach (var scope in groups.Prepend(AllScope))
         {
-            var open = _dailyGoals.Count(g => !g.Done && InDay(g) && (scope == AllScope || GoogleGoalsSync.GroupOf(g) == scope));
+            var open = shown.Count(g => scope == AllScope || GoogleGoalsSync.GroupOf(g) == scope);
             GoalScopeTabs.Children.Add(BuildScopeTab(scope, open, scope == _goalScope));
         }
         GoalScopeTabs.Children.Add(BuildAddCategoryTab());
@@ -293,7 +318,12 @@ public partial class MainWindow
         goal.ChipText = ChipFor(goal);
         RefreshGoalViews();
         SaveDailyPlan();
-        if (GoogleMode) QueueGoogle(sync => sync.MoveToListAsync(goal));
+        if (GoogleMode) QueueGoogle(async sync =>
+        {
+            var key = goal.StableKey;
+            await sync.MoveToListAsync(goal);
+            RekeyTask(key, goal);
+        });
     }
 
     private static bool IsTargetOf(ListTarget target, DailyGoal goal) =>

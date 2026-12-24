@@ -13,7 +13,7 @@ namespace BijouHub.Mac;
 // in the task list widget. Same behavior as Windows.
 public partial class MainWindow
 {
-    private readonly PaceStore _paceStore = new();
+    private PaceStore _paceStore = new();
     private List<TaskPace> _paces = new();
     private List<PaceItem> _paceItems = new();
 

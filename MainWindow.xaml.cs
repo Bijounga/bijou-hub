@@ -92,6 +92,12 @@ public partial class MainWindow : Window
                 HideToTray();
                 return;
             }
+            if (!App.Quitting && _googlePending > 0)
+            {
+                e.Cancel = true;
+                Dispatcher.BeginInvoke(QuitApp); // which comes back here once that change is sent; a window can't close itself while it's closing
+                return;
+            }
             _tray?.Dispose();
 
             if (NotesPanel.Visibility == Visibility.Visible) SaveFreeformNotes();
@@ -109,7 +115,10 @@ public partial class MainWindow : Window
 
             if (IsSessionActive)
                 FinalizeSessionSilently();
+            SyncedFile.Flush();
         };
+        // With a reminder or an alert still on screen, BijouHub would go on running with no window of its own.
+        Closed += (_, _) => Application.Current.Shutdown();
 
         RecoverInterruptedSessionIfAny();
         DoNotDisturb.Restore(); // left on by a session that didn't end cleanly
@@ -143,20 +152,18 @@ public partial class MainWindow : Window
         _deckBridge.Start();
 
         _quickLaunchApps = _quickLaunchStore.Load();
-        foreach (var app in _quickLaunchApps)
-            app.Icon = IconExtractor.GetIcon(app.Path);
-
+        InitCalendar();
         InitNotesToolbar();
         InitDailyGoals();
         InitDue();
         InitLogWatch();
         InitPaces();
-        ApplyQuickLaunchFold();
         InitHomeLayout();
         InitSessionTask();
         InitTasksPage();
         InitGoogleTasks();
         InitGoalScopes();
+        InitHomeFolds();
         VersionText.Text = "v" + AppVersion;
         RefreshQuickLaunchPanel();
         UpdateSyncFolderButtonLabel();
@@ -266,13 +273,22 @@ public partial class MainWindow : Window
             NotesFontSizeCombo.Items.Add(size);
         NotesFontSizeCombo.SelectedItem = 14;
 
-        var systemFonts = System.Windows.Media.Fonts.SystemFontFamilies
-            .Select(f => f.Source)
-            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
-        foreach (var family in systemFonts)
-            NotesFontFamilyCombo.Items.Add(family);
-        NotesFontFamilyCombo.SelectedItem = NotesFontFamilyCombo.Items.Cast<string>()
-            .FirstOrDefault(f => f == "Consolas") ?? NotesFontFamilyCombo.Items[0];
+        // Reading every font on the computer is slow, so that waits until the list is opened.
+        NotesFontFamilyCombo.Items.Add("Consolas");
+        NotesFontFamilyCombo.SelectedIndex = 0;
+        NotesFontFamilyCombo.DropDownOpened += FillNotesFonts;
+    }
+
+    private void FillNotesFonts(object? sender, EventArgs e)
+    {
+        NotesFontFamilyCombo.DropDownOpened -= FillNotesFonts;
+        var fonts = System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source).Where(f => f != "Consolas")
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+        // Around the one that's there, which stays the picked one.
+        var before = fonts.Count(f => StringComparer.OrdinalIgnoreCase.Compare(f, "Consolas") < 0);
+        for (var i = 0; i < fonts.Count; i++)
+            if (i < before) NotesFontFamilyCombo.Items.Insert(i, fonts[i]);
+            else NotesFontFamilyCombo.Items.Add(fonts[i]);
     }
 
     private void NotesFontSizeUp_Click(object sender, RoutedEventArgs e) => StepFontSize(1);
@@ -292,8 +308,21 @@ public partial class MainWindow : Window
 
     // ---------- Sidebar / mode list ----------
 
+    private bool _clearingSelection;
+
+    // Nothing picked in the sidebar, for a page of its own (Home, Tasks, Calendar). Quietly: the lists
+    // would answer by showing the empty page behind it.
+    private void ClearSidebarSelection()
+    {
+        _clearingSelection = true;
+        ModesList.SelectedItem = null;
+        ProjectsList.SelectedItem = null;
+        _clearingSelection = false;
+    }
+
     private void ModesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_clearingSelection) return;
         if (ModesList.SelectedItem is not WorkMode mode)
         {
             if (!IsSessionActive) ShowEmptyState();
@@ -376,7 +405,7 @@ public partial class MainWindow : Window
 
     private void ProjectsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_rebuildingProjectRows) return;
+        if (_rebuildingProjectRows || _clearingSelection) return;
 
         // A channel header isn't a project: keep showing what was open.
         if (ProjectsList.SelectedItem is ChannelHeader)
@@ -514,6 +543,7 @@ public partial class MainWindow : Window
         if (NotesPanel.Visibility == Visibility.Visible)
             SaveFreeformNotes();
 
+        Dispatcher.BeginInvoke(SetNavHighlight, DispatcherPriority.Loaded); // whichever page comes up instead
         EmptyState.Visibility = Visibility.Collapsed;
         TasksPanel.Visibility = Visibility.Collapsed;
         CalendarPanel.Visibility = Visibility.Collapsed;
@@ -615,8 +645,12 @@ public partial class MainWindow : Window
         element.BeginAnimation(UIElement.OpacityProperty, anim);
     }
 
+    private static readonly Dictionary<TextBlock, DispatcherTimer> Reveals = new();
+
+    // Types the text out. A newer text for the same line takes over from one still being typed.
     private static void TypewriterReveal(TextBlock target, string fullText, int msPerChar = 16, Action? onComplete = null)
     {
+        if (Reveals.Remove(target, out var running)) running.Stop();
         target.Text = "";
         if (string.IsNullOrEmpty(fullText))
         {
@@ -633,9 +667,11 @@ public partial class MainWindow : Window
             if (i >= fullText.Length)
             {
                 timer.Stop();
+                Reveals.Remove(target);
                 onComplete?.Invoke();
             }
         };
+        Reveals[target] = timer;
         timer.Start();
     }
 
@@ -658,6 +694,8 @@ public partial class MainWindow : Window
         TypewriterReveal(ModeDetailName, mode.Name);
         ModeDetailLaunchItems.ItemsSource = mode.LaunchItems;
         ModeDetailBlockItems.ItemsSource = mode.BlockItems;
+        ModeNoItemsText.Visibility = mode.LaunchItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ModeBlockedLabel.Visibility = ModeDetailBlockItems.Visibility = mode.BlockItems.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         RefreshModeTimers(mode);
         ModeTimerBox.Text = "";
         UpdateModeTimerInput();
@@ -906,8 +944,8 @@ public partial class MainWindow : Window
         // rich content into that shared field (checklist markers become literal "[ ]"/"[x]")
         // so notes written on Windows are still readable there, and vice versa.
         _detailProject.NotesPlainText = ExtractPlainTextWithChecklist();
+        BackUpNotes(_detailProject); // first: this PC's own disk is always there
         _projectStore.Save(_projects);
-        BackUpNotes(_detailProject);
     }
 
     // A copy of each video's notes on this PC only, kept apart from the synced file, so another device
@@ -978,7 +1016,11 @@ public partial class MainWindow : Window
     private void ShowHome()
     {
         HideAllPanels();
+        ClearSidebarSelection();
         HomePanel.Visibility = Visibility.Visible;
+        _suggestOpen = null;
+        _suggestEvery = false;
+        ActiveSessionBanner.Visibility = Visibility.Collapsed; // the card at the top has the timer
         FadeIn(HomePanel);
         SetNavHighlight();
         RefreshPastNotes();
@@ -987,7 +1029,7 @@ public partial class MainWindow : Window
         UpdateNotesPanelVisibility();
 
         var greeting = Greetings.Random();
-        TypewriterReveal(HomeWelcomeText, DateTime.Today.ToString("dddd, MMMM d"), msPerChar: 8);
+        TypewriterReveal(HomeWelcomeText, HomeDate(), msPerChar: 8, onComplete: FitHomeDate);
         TypewriterReveal(HomeGreetingText, greeting, msPerChar: 8);
 
         // Fresh from the log (another computer may have added time), then kept live by the tick.
@@ -996,7 +1038,9 @@ public partial class MainWindow : Window
         UpdateTodayCard();
         BuildWeekBars(_logService.GetLastNDaysTotals(7));
 
+        RefreshEvents();
         LoadDailyPlan();
+        UpdateDailyProgress();
         RefreshDailyProjectCombo();
         _ = RefreshBoardAsync();
         _ = RefreshGoogleGoalsAsync();
@@ -1042,14 +1086,10 @@ public partial class MainWindow : Window
 
         HomeWeekBars.ItemsSource = columns;
         HomeWeekText.Text = $"Last 7 days: {FormatSpan(days.Values.Sum())}";
+        FoldWeek.Tag = $"{FormatSpan(days.Values.Sum())} worked";
     }
 
-    private void HomeHeader_Click(object sender, MouseButtonEventArgs e)
-    {
-        ModesList.SelectedItem = null;
-        ProjectsList.SelectedItem = null;
-        ShowHome();
-    }
+    private void HomeHeader_Click(object sender, MouseButtonEventArgs e) => ShowHome();
 
     // ---------- Project board (formerly BijouBoard) ----------
 
@@ -1078,43 +1118,21 @@ public partial class MainWindow : Window
     {
         if (_board == null) return;
 
-        BuildChannelPills();
-        // Just the chosen channel's projects, with the counts below worked out for them.
+        // Just the chosen channel's projects, summed up on the section's own line.
         var board = _board.Filtered(card => InBoardFilter(card.Project));
+        FoldProjects.Tag = string.Join("  ·  ", new[]
+        {
+            board.Active > 0 ? $"{board.Active} active" : null,
+            board.BehindPace > 0 ? $"{board.BehindPace} behind pace" : null,
+            board.ReadyToPublish > 0 ? $"{board.ReadyToPublish} ready to publish" : null
+        }.OfType<string>());
+        if (!FoldProjects.IsExpanded) return; // the cards are built when they're looked at
 
+        BuildChannelPills();
         BoardCards.ItemsSource = null;
         BoardCards.ItemsSource = board.Cards.OrderByDescending(c => c.Project.IsMain).ToList(); // each channel's main project first
         BoardEmptyText.Text = _board.Cards.Count > 0 ? "No projects in this channel yet." : "No projects yet — add one with the + next to Projects.";
         BoardEmptyText.Visibility = board.Cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        BoardSummary.Children.Clear();
-        BoardSummary.Children.Add(BuildSummaryPill(board.ReadyToPublish, "ready to publish", "SuccessBrush"));
-        BoardSummary.Children.Add(BuildSummaryPill(board.BehindPace, "behind pace", "DangerBrush"));
-        BoardSummary.Children.Add(BuildSummaryPill(board.Active, board.Active == 1 ? "active project" : "active projects", "AccentBrush"));
-    }
-
-    private static Border BuildSummaryPill(int count, string label, string toneBrush)
-    {
-        var dot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, toneBrush);
-
-        var number = new TextBlock { Text = count.ToString(), FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        number.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-
-        var text = new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-        text.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
-
-        var pill = new Border
-        {
-            CornerRadius = new CornerRadius(14),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(12, 5, 14, 5),
-            Margin = new Thickness(0, 0, 8, 8),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, number, text } }
-        };
-        pill.SetResourceReference(Border.BackgroundProperty, "CardBrush");
-        pill.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
-        return pill;
     }
 
     private async void RefreshBoard_Click(object sender, RoutedEventArgs e) => await RefreshBoardAsync(force: true);
@@ -1135,14 +1153,40 @@ public partial class MainWindow : Window
 
     // ---------- Quick launch ----------
 
+    private bool _quickLaunchIconsAsked;
+
+    // Folded, the tiles aren't built and their icons aren't read; the first look at them does both.
     private void RefreshQuickLaunchPanel()
     {
+        FoldQuickLaunch.Tag = _quickLaunchApps.Count == 1 ? "1 app" : $"{_quickLaunchApps.Count} apps";
         QuickLaunchPanel.Children.Clear();
+        if (!FoldQuickLaunch.IsExpanded) return;
+        LoadQuickLaunchIcons();
 
         foreach (var app in _quickLaunchApps)
             QuickLaunchPanel.Children.Add(BuildQuickLaunchTile(app));
 
         QuickLaunchPanel.Children.Add(BuildAddQuickLaunchTile());
+    }
+
+    // Windows can take its time over an icon (a drive waking up), so it's asked on the side.
+    private void LoadQuickLaunchIcons()
+    {
+        if (_quickLaunchIconsAsked) return;
+        _quickLaunchIconsAsked = true;
+        var apps = _quickLaunchApps.Where(a => a.Icon == null).ToList();
+        if (apps.Count == 0) return;
+        var thread = new Thread(() =>
+        {
+            var icons = apps.Select(a => IconExtractor.GetIcon(a.Path)).ToList();
+            Dispatcher.BeginInvoke(() =>
+            {
+                for (var i = 0; i < apps.Count; i++) apps[i].Icon = icons[i];
+                RefreshQuickLaunchPanel();
+            });
+        }) { IsBackground = true, Name = "Quick Launch icons" };
+        thread.SetApartmentState(ApartmentState.STA); // the shell wants one
+        thread.Start();
     }
 
     private Button BuildQuickLaunchTile(QuickLaunchApp app)
@@ -1420,7 +1464,11 @@ public partial class MainWindow : Window
             UpdatePaces();
         }
 
-        if (HomePanel.Visibility == Visibility.Visible) UpdateTodayCard();
+        if (HomePanel.Visibility == Visibility.Visible)
+        {
+            UpdateTodayCard();
+            UpdateNextUpClock();
+        }
         UpdateTrayToolTip();
         UpdateTaskbarProgress();
         BroadcastDeckState();
@@ -1474,7 +1522,7 @@ public partial class MainWindow : Window
 
         if (_activeSeconds > 0)
         {
-            _logService.InsertSession(new SessionRecord
+            var saved = _logService.InsertSession(new SessionRecord
             {
                 ModeName = _activeMode?.Name ?? "",
                 IsStudy = _activeMode?.IsStudy == true,
@@ -1491,6 +1539,7 @@ public partial class MainWindow : Window
                 TaskKey = _activeTask?.StableKey,
                 Note = null
             });
+            if (!saved) return; // the checkpoint brings it back next time
         }
 
         ClearSessionCheckpoint();
@@ -1503,12 +1552,13 @@ public partial class MainWindow : Window
     {
         if (!File.Exists(SessionCheckpointPath)) return;
 
+        var saved = true;
         try
         {
             var checkpoint = JsonSerializer.Deserialize<SessionCheckpoint>(File.ReadAllText(SessionCheckpointPath));
-            if (checkpoint != null && checkpoint.ActiveSeconds > 0)
+            if (checkpoint != null && checkpoint.ActiveSeconds > 0 && !_logService.HasSessionFrom(checkpoint.StartTime))
             {
-                _logService.InsertSession(new SessionRecord
+                saved = _logService.InsertSession(new SessionRecord
                 {
                     ModeName = checkpoint.ModeName,
                     IsStudy = checkpoint.IsStudy,
@@ -1533,14 +1583,12 @@ public partial class MainWindow : Window
                     "Session Recovered", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
-        catch
+        catch (Exception e)
         {
-            // Corrupt checkpoint — nothing usable to recover.
+            // Corrupt checkpoint — nothing usable to recover. (A history that can't be read yet is another matter.)
+            saved = e is not (IOException or UnauthorizedAccessException);
         }
-        finally
-        {
-            ClearSessionCheckpoint();
-        }
+        if (saved) ClearSessionCheckpoint();
     }
 
     // Icon-only buttons swap glyph and tooltip (and their accessible name) to show state.
@@ -1556,7 +1604,7 @@ public partial class MainWindow : Window
         var contextParts = new List<string>();
         if (_activeProject != null && _activeMode != null) contextParts.Add($"via {_activeMode.Name}");
         if (_activeGoal != null) contextParts.Add($"working on: {_activeGoal.Name}");
-        if (_targetMinutes is int tm) contextParts.Add(_countDownMode ? $"counting down from {tm} min" : $"budget: {tm} min");
+        if (_targetMinutes is int tm) contextParts.Add(_countDownMode ? $"counting down from {DurationText.Format(tm)}" : $"budget: {DurationText.Format(tm)}");
         if (_pomodoro != null)
             contextParts.Add($"Pomodoro {_pomodoro.FocusMinutes} / {_pomodoro.BreakMinutes} min" + (_pomodoro.Rounds is int r ? $" × {r}" : ""));
         if (_activeMode?.DoNotDisturb == true) contextParts.Add("Do Not Disturb");
@@ -1779,10 +1827,10 @@ public partial class MainWindow : Window
             TaskKey = _activeTask?.StableKey,
             Note = note
         };
-        _logService.InsertSession(logged);
+        var saved = _logService.InsertSession(logged);
         StopDriftWatch();
         InvalidateTodayLogged();
-        ClearSessionCheckpoint();
+        if (saved) ClearSessionCheckpoint(); // until then it's what would bring the session back
 
         var finishedMode = _activeMode;
         _activeMode = null;
@@ -1800,6 +1848,7 @@ public partial class MainWindow : Window
         UpdateBlackout();
         UpdateTaskbarProgress();
         BroadcastDeckState();
+        UpdateDailyProgress();
         if (askForNote) Dispatcher.BeginInvoke(DispatcherPriority.Background, () => ShowWins(logged));
 
         // Notes jotted on the focus screen are waiting in today's notes: land where they are.
@@ -1833,7 +1882,6 @@ public partial class MainWindow : Window
     private bool _loadingDailyPlan;
     private bool _reorderingGoals;
     private System.Windows.Threading.DispatcherTimer? _notesSaveTimer;
-    private List<DailyGoal> _carryOverCandidates = new();
 
     // Set up once: the reorder behavior and change tracking hold on to this one collection.
     private void InitDailyGoals()
@@ -1882,6 +1930,7 @@ public partial class MainWindow : Window
         var key = DailyPlanStore.Key(DateTime.Today);
         if (_today?.Date == key) return;
 
+        var workingOn = _activeTask?.StableKey;
         _loadingDailyPlan = true;
         try
         {
@@ -1889,15 +1938,24 @@ public partial class MainWindow : Window
             _dailyGoals.Clear();
 
             _today = _dailyStore.LoadDay(DateTime.Today);
-            foreach (var goal in _today.Goals)
+            var unfinished = _dailyStore.TakeUnfinished(_today); // a new day starts with what the last one left
+            foreach (var goal in _today.Goals.Concat(unfinished))
             {
                 goal.PropertyChanged += DailyGoal_PropertyChanged;
                 _dailyGoals.Add(goal);
             }
-            TakePlannedGoals();
             ApplyTaskOrder();
+            // Working past midnight: the session keeps its task, and it's on the new day's My Day.
+            if (workingOn != null)
+            {
+                _activeTask = _dailyGoals.FirstOrDefault(g => g.StableKey == workingOn);
+                if (_activeTask is { Done: false }) MyDay.Add(_activeTask, TodayKey);
+            }
             DailyNotesBox.Text = _today.Notes ?? "";
-            _dayView = DayView.Today; // a new day opens on today
+            SummarizeNotes();
+            _dayView = DayView.Today; // and opens on My Day, with nothing picked yet
+            _suggestOpen = null;
+            _suggestEvery = false;
         }
         finally
         {
@@ -1905,8 +1963,8 @@ public partial class MainWindow : Window
         }
         SaveDailyPlan(); // keeps goals moved over from the plan
 
+        if (workingOn != null) RefreshSessionTaskPickers();
         RefreshGoalScope();
-        RefreshCarryOver();
         UpdateDailyProgress();
         RefreshPastNotes();
     }
@@ -1921,14 +1979,33 @@ public partial class MainWindow : Window
         BroadcastDeckGoals();
     }
 
+    private bool _progressQueued;
+
+    // One change can ask for this several times over. It's done once, before the next frame is drawn.
     private void UpdateDailyProgress()
     {
+        if (_progressQueued) return;
+        _progressQueued = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            _progressQueued = false;
+            ShowDailyProgress();
+        }, DispatcherPriority.DataBind);
+    }
+
+    // Everything on screen that sums the tasks up. Home's own parts wait until Home is looked at.
+    private void ShowDailyProgress()
+    {
+        foreach (var goal in _dailyGoals) goal.IsMyDay = OnMyDay(goal);
+        RefreshTasksPage();
+        if (CalendarPanel.Visibility == Visibility.Visible && _editEvent == null && _gesture?.Active != true) RefreshCalendarPage();
+        if (HomePanel.Visibility != Visibility.Visible) return;
+
         var visible = _dailyGoals.Where(InScope).ToList();
         var total = visible.Count;
         var done = visible.Count(g => g.Done);
         BuildScopeTabs(ScopeGroups());
         RefreshDayTabs();
-        RefreshTasksPage();
         DailyProgressText.Text = total == 0 ? "" : _dayView switch
         {
             DayView.Tomorrow => $"{total} planned",
@@ -1936,6 +2013,9 @@ public partial class MainWindow : Window
             _ => done == total ? $"All {total} done" : $"{done} of {total} done"
         };
         UpdateCompletedSection();
+        RefreshSuggestions();
+        RefreshNextUp();
+        RefreshPlan();
     }
 
     private void DailyGoal_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -1943,7 +2023,14 @@ public partial class MainWindow : Window
         if (_applyingRemote || _relinking) return;
         if (e.PropertyName is nameof(DailyGoal.IsEditing) or nameof(DailyGoal.HasProject) or nameof(DailyGoal.ChipText)
             or nameof(DailyGoal.DueChip) or nameof(DailyGoal.DueOverdue) or nameof(DailyGoal.ChannelColor)
-            or nameof(DailyGoal.PaceFraction) or nameof(DailyGoal.HasPace) or nameof(DailyGoal.PaceText)) return;
+            or nameof(DailyGoal.PaceFraction) or nameof(DailyGoal.HasPace) or nameof(DailyGoal.PaceText)
+            or nameof(DailyGoal.ProjectChip) or nameof(DailyGoal.NoProject) or nameof(DailyGoal.IsMyDay)) return;
+        if (e.PropertyName == nameof(DailyGoal.IsLeaving))
+        {
+            UpdateDailyProgress();
+            return;
+        }
+        if (e.PropertyName == nameof(DailyGoal.Done) && sender is DailyGoal ticked) LetGo(ticked);
         if (e.PropertyName == nameof(DailyGoal.Starred)) PinStarredGoals();
         SaveDailyPlan();
         if (e.PropertyName is nameof(DailyGoal.Done) or nameof(DailyGoal.Text) or nameof(DailyGoal.Due) or nameof(DailyGoal.Group))
@@ -2010,13 +2097,6 @@ public partial class MainWindow : Window
         if (GoogleMode) QueueGoogleCreate(goal);
     }
 
-    private void RemoveDailyGoal(DailyGoal goal)
-    {
-        goal.PropertyChanged -= DailyGoal_PropertyChanged;
-        _dailyGoals.Remove(goal);
-        PushGoalDeleted(goal);
-    }
-
     private void DailyGoalInput_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
@@ -2032,9 +2112,11 @@ public partial class MainWindow : Window
         if (text.Length == 0) return;
 
         LoadDailyPlan(); // past midnight, the new goal belongs to the new day
-        AddDailyGoal(NewGoal(text));
+        var goal = NewGoal(text);
+        AddDailyGoal(goal);
         DailyGoalInput.Clear();
         ClearPendingDue();
+        Dispatcher.BeginInvoke(() => ShowArrival(goal), DispatcherPriority.Loaded);
     }
 
     // Clicking anywhere on the bar (the "+", the padding) puts the cursor in it.
@@ -2064,10 +2146,10 @@ public partial class MainWindow : Window
         UpdateAddGoalBar();
     }
 
-    // The project picker stays out of the way until the bar is in use, or a project is picked.
+    // The date and project pickers stay out of the way until something's typed, or picked.
     private void UpdateAddGoalBar()
     {
-        var active = AddGoalBar.IsKeyboardFocusWithin || DailyGoalProjectCombo.IsDropDownOpen || (DuePopup.IsOpen && _dueTarget == null);
+        var active = DailyGoalInput.Text.Length > 0 || DailyGoalProjectCombo.IsDropDownOpen || (DuePopup.IsOpen && _dueTarget == null);
         UpdateAddGoalDue(active);
         var projectPicked = PickedTarget().Name != null;
         DailyGoalProjectCombo.Visibility = active || projectPicked ? Visibility.Visible : Visibility.Collapsed;
@@ -2078,6 +2160,7 @@ public partial class MainWindow : Window
     private void DailyGoalInput_TextChanged(object sender, TextChangedEventArgs e)
     {
         DailyGoalPlaceholder.Visibility = DailyGoalInput.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateAddGoalBar();
 
         // A pasted list arrives in one go — each line becomes its own goal.
         if (DailyGoalInput.Text.IndexOfAny(new[] { '\n', '\r' }) < 0) return;
@@ -2117,7 +2200,7 @@ public partial class MainWindow : Window
     {
         var target = PickedTarget();
         var (due, time) = NewGoalDue();
-        return new DailyGoal
+        var goal = new DailyGoal
         {
             Text = text,
             Group = target.Group,
@@ -2126,6 +2209,8 @@ public partial class MainWindow : Window
             Due = due,
             DueTime = time
         };
+        if (_dayView == DayView.Today && !goal.IsPlannedAfter(TodayKey)) goal.MyDay = TodayKey;
+        return goal;
     }
 
     private static DailyGoal? GoalOf(object sender) => (sender as FrameworkElement)?.DataContext as DailyGoal;
@@ -2137,7 +2222,7 @@ public partial class MainWindow : Window
 
     private void DailyGoalDelete_Click(object sender, RoutedEventArgs e)
     {
-        if (GoalOf(sender) is DailyGoal goal) RemoveDailyGoal(goal);
+        if (GoalOf(sender) is DailyGoal goal) DeleteGoal(goal);
     }
 
     private void DailyGoalText_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -2226,41 +2311,39 @@ public partial class MainWindow : Window
     private void BuildGoalMenu(ContextMenu menu, DailyGoal goal)
     {
         menu.Items.Clear();
-
-        var edit = new MenuItem { Header = "Edit" };
-        edit.Click += (_, _) => goal.IsEditing = true;
-        menu.Items.Add(edit);
-
-        var pace = new MenuItem { Header = goal.HasPace ? "Pace… (change or remove)" : "Set a pace…" };
-        pace.Click += (_, _) => SetPace(goal);
-        menu.Items.Add(pace);
-
-        var star = new MenuItem { Header = goal.Starred ? "Unstar" : "Star (pin to top)" };
-        star.Click += (_, _) => goal.Starred = !goal.Starred;
-        menu.Items.Add(star);
+        void Add(string header, Action click)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => click();
+            menu.Items.Add(item);
+        }
 
         var planned = goal.IsPlannedAfter(TodayKey);
-        var move = new MenuItem { Header = planned ? "Move to today" : "Move to tomorrow" };
-        move.Click += (_, _) => MoveGoalToDay(goal, !planned);
-        menu.Items.Add(move);
-
-        var due = new MenuItem { Header = "Date and time…" };
-        due.Click += (_, _) => OpenDuePicker(menu.PlacementTarget ?? DailyGoalsList, goal);
-        menu.Items.Add(due);
-
+        if (!goal.Done)
+        {
+            Add("Start working on it", () => _ = StartOn(goal, null, null));
+            if (OnMyDay(goal)) Add("Take off My Day", () => SetMyDay(goal, false));
+            else Add("Add to My Day", () => SetMyDay(goal, true));
+            Add("Block out an hour today", () => BlockOut(goal, DateTime.Today));
+            menu.Items.Add(new Separator());
+        }
+        if (planned) Add("Move to today", () => MoveGoalToDay(goal, tomorrow: false));
+        else Add("Move to tomorrow", () => MoveGoalToDay(goal, tomorrow: true));
+        Add("Date and time…", () => OpenDuePicker(menu.PlacementTarget ?? DailyGoalsList, goal));
+        Add(goal.Starred ? "Unstar" : "Star (pin to top)", () => goal.Starred = !goal.Starred);
+        Add(goal.HasPace ? "Pace… (change or remove)" : "Set a pace…", () => SetPace(goal));
         var link = new MenuItem { Header = GoogleMode ? "Project / list" : "Project" };
         AddTargetItems(link.Items, goal);
         menu.Items.Add(link);
-
+        Add("Edit", () => goal.IsEditing = true);
         menu.Items.Add(new Separator());
-        var delete = new MenuItem { Header = "Delete" };
-        delete.Click += (_, _) => RemoveDailyGoal(goal);
-        menu.Items.Add(delete);
+        Add("Delete", () => DeleteGoal(goal));
     }
 
     private void DailyNotesBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_loadingDailyPlan || _notesSaveTimer == null) return;
+        SummarizeNotes();
         _notesSaveTimer.Stop();
         _notesSaveTimer.Start();
     }
@@ -2270,50 +2353,6 @@ public partial class MainWindow : Window
         if (_notesSaveTimer?.IsEnabled != true) return;
         _notesSaveTimer.Stop();
         SaveDailyPlan();
-    }
-
-    // Offers the most recent earlier day's unfinished goals, once per day.
-    private void RefreshCarryOver()
-    {
-        _carryOverCandidates.Clear();
-        if (!GoogleMode && _dayView == DayView.Today && _today is { CarryOverHandled: false } && _dailyStore.LatestUnfinishedBefore(DateTime.Today) is var (date, goals))
-        {
-            var carried = _dailyGoals.Select(g => g.CarriedFromId).ToHashSet();
-            _carryOverCandidates = goals.Where(g => !carried.Contains(g.Id)).ToList();
-            if (_carryOverCandidates.Count > 0)
-            {
-                var day = DateTime.ParseExact(date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-                var when = day == DateTime.Today.AddDays(-1) ? "yesterday" : day.ToString("dddd");
-                var count = _carryOverCandidates.Count;
-                CarryOverButton.Content = $"↪  Carry over {count} unfinished goal{(count == 1 ? "" : "s")} from {when}";
-            }
-        }
-        CarryOverRow.Visibility = _carryOverCandidates.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void CarryOver_Click(object sender, RoutedEventArgs e)
-    {
-        foreach (var old in _carryOverCandidates)
-        {
-            AddDailyGoal(new DailyGoal
-            {
-                Text = old.Text,
-                Starred = old.Starred,
-                ProjectId = old.ProjectId,
-                ProjectName = old.ProjectName,
-                CarriedFromId = old.Id
-            });
-        }
-        DismissCarryOver_Click(sender, e);
-    }
-
-    private void DismissCarryOver_Click(object sender, RoutedEventArgs e)
-    {
-        if (_today == null) return;
-        _today.CarryOverHandled = true;
-        SaveDailyPlan();
-        _carryOverCandidates.Clear();
-        CarryOverRow.Visibility = Visibility.Collapsed;
     }
 
     // ---------- Mode timers ----------
@@ -2458,6 +2497,7 @@ public partial class MainWindow : Window
             (pomodoro != null ? selected.PomodoroTimers.Contains(pomodoro.ToString()) : minutes is int m && selected.TimerMinutes.Contains(m));
         var valid = minutes != null || pomodoro != null;
 
+        ModeTimerPlaceholder.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ModeTimerStartButton.IsEnabled = valid;
         ModeTimerSaveButton.IsEnabled = valid && !alreadySaved;
         ModeTimerSaveButton.ToolTip = alreadySaved ? "Already saved on this mode" : "Save this length as a timer on the mode";
@@ -2536,17 +2576,18 @@ public partial class MainWindow : Window
         UpdatePaces();
     }
 
-    // Open goals for the deck's Next Goal key: every tab, starred first, in the user's order.
+    // Open goals for the deck's Next Goal key, starred first, in the user's order: My Day's, like Home
+    // shows, or every one that isn't dated later while nothing's been picked for today.
     private JsonObject DeckGoals()
     {
-        var today = _dailyGoals.Where(g => !g.IsPlannedAfter(TodayKey)).ToList();
-        var open = today.Where(g => !g.Done).OrderBy(g => g.Starred ? 0 : 1).Take(30).ToList();
+        var picked = _dailyGoals.Any(OnMyDay);
+        var open = _dailyGoals.Where(g => !g.Done && (picked ? OnMyDay(g) : !g.IsPlannedAfter(TodayKey))).OrderBy(g => g.Starred ? 0 : 1).ToList();
         return new JsonObject
         {
             ["type"] = "goals",
-            ["open"] = today.Count(g => !g.Done),
-            ["done"] = today.Count(g => g.Done),
-            ["items"] = new JsonArray(open.Select(g => (JsonNode)new JsonObject
+            ["open"] = open.Count,
+            ["done"] = _dailyGoals.Count(g => g.Done),
+            ["items"] = new JsonArray(open.Take(30).Select(g => (JsonNode)new JsonObject
             {
                 ["id"] = g.Id,
                 ["text"] = g.Text,
@@ -2707,16 +2748,16 @@ public partial class MainWindow : Window
 
     private void UpdateStartupButtonLabel()
     {
-        var on = StartupService.IsEnabled;
-        StartupToggleButton.ToolTip = on ? "Starts with Windows — click to turn off" : "Start with Windows";
-        SetToolActive(StartupToggleButton, on);
+        StartupItem.IsChecked = StartupService.IsEnabled;
     }
 
-    // A sidebar tool that's switched on shows in the accent color.
-    private static void SetToolActive(Button tool, bool active)
+    // The gear at the foot of the sidebar: everything that isn't daily work, each with its name.
+    private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        if (active) tool.SetResourceReference(ForegroundProperty, "AccentBrush");
-        else tool.ClearValue(ForegroundProperty);
+        UpdateStartupButtonLabel();
+        SettingsMenu.PlacementTarget = SettingsButton;
+        SettingsMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        SettingsMenu.IsOpen = true;
     }
 
     private void StartupToggle_Click(object sender, RoutedEventArgs e)
@@ -2729,10 +2770,10 @@ public partial class MainWindow : Window
     {
         var settings = _settingsStore.Load();
         var synced = !string.IsNullOrEmpty(settings.DataFolderPath);
-        SyncFolderButton.ToolTip = synced
-            ? $"Syncing projects and history via {settings.DataFolderPath} — click to change"
-            : "Sync folder: keep projects and history in a folder you sync across devices";
-        SetToolActive(SyncFolderButton, synced);
+        SyncFolderItem.IsChecked = synced;
+        SyncFolderItem.ToolTip = synced
+            ? $"Syncing through {settings.DataFolderPath}. Click to change it."
+            : "Keep projects, tasks and history in a folder you sync across devices";
     }
 
     private void SyncFolder_Click(object sender, RoutedEventArgs e)
@@ -2747,7 +2788,7 @@ public partial class MainWindow : Window
         if (!hasExistingSyncedData)
         {
             // First time pointing here: bring existing data along so nothing's lost.
-            foreach (var fileName in new[] { "projects.json", "channels.json", "events.json", "sessions.json", "daily.json" })
+            foreach (var fileName in DataPaths.SyncedFiles)
             {
                 var source = System.IO.Path.Combine(DataPaths.SyncDir, fileName);
                 var dest = System.IO.Path.Combine(chosen, fileName);
@@ -2772,6 +2813,7 @@ public partial class MainWindow : Window
         var exePath = Environment.ProcessPath;
         if (!string.IsNullOrEmpty(exePath))
             System.Diagnostics.Process.Start(exePath);
+        App.Quitting = true;
         Application.Current.Shutdown();
     }
 

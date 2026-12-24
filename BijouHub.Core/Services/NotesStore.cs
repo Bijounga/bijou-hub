@@ -9,7 +9,8 @@ public class NotesStore
 {
     private readonly string _file = Path.Combine(DataPaths.SyncDir, "notes.txt");
 
-    public string Load() => File.Exists(_file) ? File.ReadAllText(_file) : "";
+    // Null when it can't be read right now, which is not the same as empty.
+    public string? Load() => SyncedFile.Read(_file);
 
     public void Save(string text) => AtomicFile.WriteAllText(_file, text);
 

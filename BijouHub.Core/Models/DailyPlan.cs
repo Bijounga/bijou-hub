@@ -4,8 +4,8 @@ using System.Text.Json.Serialization;
 
 namespace BijouHub.Models;
 
-// One day's goals and notes. Kept per day so yesterday's unfinished goals can be offered
-// again in the morning.
+// One day's goals and notes. A new day takes over what the last one left unfinished, so the days
+// behind it are a record of what got done.
 public class DailyPlan
 {
     // Local calendar date, yyyy-MM-dd — a plain string so it never shifts with time zones.
@@ -13,7 +13,7 @@ public class DailyPlan
     public List<DailyGoal> Goals { get; set; } = new();
     public string? Notes { get; set; }
 
-    // Set once the morning "carry over yesterday's unfinished goals" offer is used or dismissed.
+    // Set once the day has taken over the unfinished goals from the one before.
     public bool CarryOverHandled { get; set; }
 }
 
@@ -128,6 +128,24 @@ public class DailyGoal : INotifyPropertyChanged
         _dueTime != null && TimeOnly.TryParse(_dueTime, System.Globalization.CultureInfo.InvariantCulture, out var time)
             ? (_due != null && DateOnly.TryParse(_due, System.Globalization.CultureInfo.InvariantCulture, out var day) ? day : DateOnly.FromDateTime(DateTime.Today)).ToDateTime(time)
             : null;
+
+    private string? _myDay;
+    private string? _notMyDay;
+
+    // The day (yyyy-MM-dd) it was put on My Day, and the day it was taken off again (see Services.MyDay).
+    // Dates rather than a flag, so My Day clears itself overnight with nothing to reset.
+    public string? MyDay { get => _myDay; set => Set(ref _myDay, value); }
+    public string? NotMyDay { get => _notMyDay; set => Set(ref _notMyDay, value); }
+
+    private bool _isMyDay;
+
+    // UI-only: on My Day today.
+    [JsonIgnore] public bool IsMyDay { get => _isMyDay; set => Set(ref _isMyDay, value); }
+
+    private bool _isLeaving;
+
+    // UI-only: just ticked, and still shown for a moment before it goes to Completed.
+    [JsonIgnore] public bool IsLeaving { get => _isLeaving; set => Set(ref _isLeaving, value); }
 
     // Planned for a day after `today` (a yyyy-MM-dd key), so not on that day's list yet.
     public bool IsPlannedAfter(string today) => _due != null && string.CompareOrdinal(_due, today) > 0;

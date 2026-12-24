@@ -19,8 +19,8 @@ public partial class NotesWidgetWindow : Window
     {
         InitializeComponent();
         _store = store;
-        _saveTimer.Tick += (_, _) => Flush();
-        Load();
+        _saveTimer.Tick += (_, _) => { if (NotesBox.IsReadOnly) FirstLoad(); else Flush(); };
+        FirstLoad();
 
         // Back in front after being away (or written to from the other computer): pick up newer text,
         // but never over something typed here that isn't saved yet.
@@ -38,15 +38,31 @@ public partial class NotesWidgetWindow : Window
         if (!_dirty && _store.LastWriteUtc > _seen) Load();
     }
 
-    private void Load()
+    // Nothing can be typed until the notes are in: typed into an empty pad, it would be saved over them.
+    private void FirstLoad()
     {
+        NotesBox.IsReadOnly = !Load();
+        if (NotesBox.IsReadOnly)
+        {
+            SavedText.Text = "waiting for the folder";
+            _saveTimer.Start();
+        }
+        else _saveTimer.Stop();
+    }
+
+    // False when the file can't be read right now; what's shown stays, and the next look tries again.
+    private bool Load()
+    {
+        var written = _store.LastWriteUtc;
+        if (_store.Load() is not { } text) return false;
         _loading = true;
         var caret = NotesBox.CaretIndex;
-        NotesBox.Text = _store.Load();
+        NotesBox.Text = text;
         NotesBox.CaretIndex = Math.Min(caret, NotesBox.Text.Length);
-        _seen = _store.LastWriteUtc;
+        _seen = written;
         _loading = false;
         SavedText.Text = "";
+        return true;
     }
 
     private void NotesBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
@@ -71,7 +87,8 @@ public partial class NotesWidgetWindow : Window
         }
         catch
         {
-            SavedText.Text = "not saved"; // the sync folder was busy: the next change tries again
+            SavedText.Text = "not saved yet"; // the sync folder is busy: again in a moment
+            _saveTimer.Start();
         }
     }
 

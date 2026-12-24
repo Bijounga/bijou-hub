@@ -194,12 +194,15 @@
                                 </ControlTemplate>
                             </ToggleButton.Template>
                         </ToggleButton>
-                        <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
-                                          Content="{TemplateBinding SelectionBoxItem}"
-                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                          ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
-                                          Margin="{TemplateBinding Padding}"
-                                          HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <!-- The extra margin keeps a long name clear of the arrow. -->
+                        <Grid Margin="0,0,16,0" IsHitTestVisible="False">
+                            <ContentPresenter x:Name="ContentSite"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                              Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        </Grid>
                         <Popup x:Name="Popup" IsOpen="{TemplateBinding IsDropDownOpen}"
                                Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
                             <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
@@ -236,7 +239,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Border x:Name="Box" Width="19" Height="19"
-                                Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource FaintTextBrush}"
                                 BorderThickness="1.5" CornerRadius="4" VerticalAlignment="Center">
                             <Path x:Name="Check" Data="M2,7 L7,12 L15,2" Stroke="{DynamicResource BgBrush}" StrokeThickness="2.5"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"

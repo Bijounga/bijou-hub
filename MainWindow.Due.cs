@@ -38,6 +38,7 @@ public partial class MainWindow
         _dueTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _dueTimer.Tick += (_, _) => CheckReminders();
         _dueTimer.Start();
+        IsVisibleChanged += (_, _) => { if (IsLoaded && IsVisible) MinutePassed(); }; // back from the tray, maybe days later
     }
 
     private void OpenDuePicker(UIElement anchor, DailyGoal? goal)
@@ -59,6 +60,7 @@ public partial class MainWindow
         }
 
         goal.DueTime = time?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture); // kept locally
+        if (date is DateTime later && later.Date > DateTime.Today && OnMyDay(goal)) SetMyDay(goal, false); // put off, so not for today
         goal.Due = date is DateTime d ? DueText.Key(d) : null; // saved and synced
         RefreshGoalViews();
         RefreshDueChips();
@@ -139,8 +141,36 @@ public partial class MainWindow
         var now = DateTime.Now;
         foreach (var goal in _dailyGoals.Where(g => !g.Done && g.DueAt is DateTime at && at > _lastReminderCheck && at <= now).ToList())
             ShowReminder(goal);
-        if (now.Minute != _lastReminderCheck.Minute) RefreshDueChips();
+        CheckBlocks(_lastReminderCheck, now);
+        var minutePassed = now.Minute != _lastReminderCheck.Minute;
         _lastReminderCheck = now;
+        if (minutePassed && IsVisible) MinutePassed();
+    }
+
+    // What moves with the clock, only for the page that's open.
+    private void MinutePassed()
+    {
+        if (_today?.Date != TodayKey && !DailyNotesBox.IsKeyboardFocusWithin && !_dailyGoals.Any(g => g.IsEditing)) NewDay();
+        RefreshDueChips();
+        RefreshNextUp();
+        RefreshPlan();
+        if (CalendarPanel.Visibility == Visibility.Visible && _gesture is { Active: false } && _calMode is CalendarMode.Day or CalendarMode.Week) RenderSurface(); // the "now" line
+    }
+
+    // Left open past midnight, or in the tray overnight, BijouHub turns to the new day by itself (once
+    // nothing's being written): My Day starts empty, the date and the time worked start over.
+    private void NewDay()
+    {
+        var before = _today?.Date;
+        LoadDailyPlan();
+        FitHomeDate();
+        UpdateTodayCard();
+        BuildWeekBars(_logService.GetLastNDaysTotals(7));
+        if (TasksPanel.Visibility == Visibility.Visible) RefreshTasksPage();
+        if (CalendarPanel.Visibility != Visibility.Visible || _editEvent != null || _gesture?.Active == true) return;
+        _gridScroll = -1; // the hours around now
+        if (_calDay.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) == before) _calDay = DateTime.Today; // it was showing today, so it still does
+        RefreshCalendarPage();
     }
 
     private void ShowReminder(DailyGoal goal)
@@ -156,6 +186,11 @@ public partial class MainWindow
             goal.Due = DueText.Key(snoozed.Date);
             RefreshDueChips();
         };
+        ShowCard(card);
+    }
+
+    private void ShowCard(ReminderWindow card)
+    {
         card.Closed += (_, _) =>
         {
             _reminders.Remove(card);

@@ -15,19 +15,14 @@ public class ProjectStore
 
     public List<Project> Load()
     {
-        if (!File.Exists(_filePath))
-            return new List<Project>();
-
-        var json = File.ReadAllText(_filePath);
+        var json = SyncedFile.ReadOrThrow(_filePath);
         if (string.IsNullOrWhiteSpace(json))
             return new List<Project>();
 
         return JsonSerializer.Deserialize<List<Project>>(json) ?? new List<Project>();
     }
 
-    public void Save(List<Project> projects)
-    {
-        var json = JsonSerializer.Serialize(projects, new JsonSerializerOptions { WriteIndented = true });
-        AtomicFile.WriteAllText(_filePath, json);
-    }
+    // False: it can't be written right now, and is tried again until it is.
+    public bool Save(List<Project> projects) =>
+        SyncedFile.Write(_filePath, JsonSerializer.Serialize(projects, new JsonSerializerOptions { WriteIndented = true }));
 }

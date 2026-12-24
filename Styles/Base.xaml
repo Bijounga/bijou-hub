@@ -197,6 +197,133 @@
         </Setter>
     </Style>
 
+    <!-- A button that's only its words (or an icon) until the pointer is on it. -->
+    <Style x:Key="QuietButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+        <Setter Property="Padding" Value="8,5"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.75"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The same for a whole row of a list: it fills the width, and lights up under the pointer. -->
+    <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+
+    <!-- The one card on a page that says what to do next: the accent around it and a wash of the theme's own light
+         from the corner. The glow is on its own layer, so the words stay crisp. -->
+    <Style x:Key="LeadCard" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid>
+                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                                CornerRadius="{DynamicResource CornerRadiusBase}" Effect="{DynamicResource GlowBanner}"/>
+                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource CornerRadiusBase}" Opacity="0.17" IsHitTestVisible="False">
+                            <Border.OpacityMask>
+                                <RadialGradientBrush Center="0,0" GradientOrigin="0,0" RadiusX="0.85" RadiusY="1.7">
+                                    <GradientStop Color="#FF000000" Offset="0"/>
+                                    <GradientStop Color="#59000000" Offset="0.45"/>
+                                    <GradientStop Color="#00000000" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Border.OpacityMask>
+                        </Border>
+                        <!-- NERV only: hazard tape along the top edge. -->
+                        <Rectangle Height="5" VerticalAlignment="Top" Margin="1,1,1,0" IsHitTestVisible="False" Visibility="{DynamicResource ClassicChromeVisibility}">
+                            <Rectangle.Fill>
+                                <DrawingBrush TileMode="Tile" Viewport="0,0,14,5" ViewportUnits="Absolute" Stretch="None">
+                                    <DrawingBrush.Drawing>
+                                        <GeometryDrawing Brush="{DynamicResource HazardBrush}" Geometry="M0,5 L5,0 L12,0 L7,5 Z M-14,5 L-9,0 L-2,0 L-7,5 Z"/>
+                                    </DrawingBrush.Drawing>
+                                </DrawingBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A section of Home that folds away: the whole line opens it, and its Tag sums up what's inside. -->
+    <Style x:Key="HomeFold" TargetType="Expander">
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <StackPanel>
+                        <Border Height="1" Background="{DynamicResource SoftBorderBrush}"/>
+                        <ToggleButton x:Name="Head" Cursor="Hand" FocusVisualStyle="{x:Null}" AutomationProperties.Name="{TemplateBinding Header}"
+                                      IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="7,10" Margin="0,2">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                            <DockPanel>
+                                <TextBlock x:Name="Chevron" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="9" Width="18"
+                                           Foreground="{DynamicResource MutedTextBrush}"/>
+                                <TextBlock FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"/></TextBlock>
+                                <TextBlock FontSize="12" Margin="20,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                           Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}"/>
+                            </DockPanel>
+                        </ToggleButton>
+                        <ContentPresenter x:Name="Body" Margin="7,6,0,22" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="Body" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Chevron" Property="Text" Value="&#xE70D;"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <CornerRadius x:Key="PanelRadius">0</CornerRadius>
     <CornerRadius x:Key="PanelTopRadius">0</CornerRadius>
     <Thickness x:Key="PanelInset">0</Thickness>

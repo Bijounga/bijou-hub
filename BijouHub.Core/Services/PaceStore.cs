@@ -11,16 +11,16 @@ public class PaceStore
 
     public List<TaskPace> Load()
     {
-        if (!File.Exists(_filePath)) return new List<TaskPace>();
+        var json = SyncedFile.ReadOrThrow(_filePath);
         try
         {
-            var json = File.ReadAllText(_filePath);
             return string.IsNullOrWhiteSpace(json)
                 ? new List<TaskPace>()
                 : JsonSerializer.Deserialize<List<TaskPace>>(json) ?? new List<TaskPace>();
         }
         catch (JsonException)
         {
+            SyncedFile.KeepDamaged(_filePath);
             return new List<TaskPace>();
         }
     }
@@ -28,6 +28,6 @@ public class PaceStore
     public void Save(List<TaskPace> paces)
     {
         var json = JsonSerializer.Serialize(paces, new JsonSerializerOptions { WriteIndented = true });
-        AtomicFile.WriteAllText(_filePath, json);
+        SyncedFile.Write(_filePath, json);
     }
 }

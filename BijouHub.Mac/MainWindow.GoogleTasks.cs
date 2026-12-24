@@ -48,8 +48,11 @@ public partial class MainWindow
         SetSyncState(GoogleMode ? SyncState.Syncing : SyncState.Off);
     }
 
+    private (SyncState State, string? Detail) _syncShown;
+
     private void SetSyncState(SyncState state, string? detail = null)
     {
+        _syncShown = (state, detail);
         var (icon, text, brush, tip) = state switch
         {
             SyncState.Syncing => ("sync", "", "MutedTextBrush", "Syncing with Google Tasks…"),
@@ -77,7 +80,6 @@ public partial class MainWindow
         {
             SetSyncState(SyncState.Off);
             RefreshGoalScope();
-            RefreshCarryOver();
             RefreshDailyProjectCombo();
         }
     }
@@ -109,7 +111,6 @@ public partial class MainWindow
         ApplyRemoteGoals(fetched);
         _lastGoogleRefresh = DateTime.Now;
         SetSyncState(SyncState.Synced);
-        RefreshCarryOver();
         RefreshDailyProjectCombo();
         foreach (var goal in _dailyGoals.Where(g => g.TaskId == null).ToList()) QueueGoogleCreate(goal);
     }
@@ -188,8 +189,16 @@ public partial class MainWindow
             try
             {
                 if (goal.TaskId != null || !_dailyGoals.Contains(goal)) return;
+                var key = goal.StableKey;
                 await sync.CreateAsync(goal);
-                if (!_dailyGoals.Contains(goal)) await sync.DeleteAsync(goal);
+                if (_dailyGoals.Contains(goal))
+                {
+                    RekeyTask(key, goal);
+                    return;
+                }
+                // Deleted while it was being created — remove the copy that just landed on Google.
+                await sync.DeleteAsync(goal);
+                goal.TaskId = null; // so undoing the delete makes it again
             }
             finally
             {

@@ -112,6 +112,27 @@
                 </Border>
 
                 <Grid Grid.Row="1" Margin="{DynamicResource SidebarBodyMargin}">
+                <Grid.Resources>
+                    <Style x:Key="NavRow" TargetType="Button">
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Row" Background="{TemplateBinding Background}" CornerRadius="6" Padding="10,7" Margin="0,0,0,2">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Grid.Resources>
                 <!-- Modes take what they need (up to a cap); projects get all the rest, so on a tall
                      window the project list sits right under the modes instead of at the bottom. -->
                 <Grid.RowDefinitions>
@@ -126,27 +147,6 @@
 
                 <!-- Home and the full task list. -->
                 <StackPanel Grid.Row="0" Margin="0,0,0,12">
-                    <StackPanel.Resources>
-                        <Style x:Key="NavRow" TargetType="Button">
-                            <Setter Property="Cursor" Value="Hand"/>
-                            <Setter Property="Focusable" Value="False"/>
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="Row" Background="{TemplateBinding Background}" CornerRadius="6" Padding="10,7" Margin="0,0,0,2">
-                                            <ContentPresenter/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </StackPanel.Resources>
                     <Button x:Name="NavHomeButton" Style="{StaticResource NavRow}" Background="Transparent" Click="NavHome_Click" AutomationProperties.Name="Home">
                         <DockPanel>
                             <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE80F;" FontSize="14" Margin="0,0,10,0" Foreground="{DynamicResource MutedTextBrush}"/>
@@ -188,7 +188,7 @@
                     <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" VerticalAlignment="Center"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="MODES"/></TextBlock>
                 </DockPanel>
 
-                <ListBox x:Name="ModesList" Grid.Row="2" MaxHeight="260"
+                <ListBox x:Name="ModesList" Grid.Row="2" MaxHeight="260" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          AlternationCount="3"
                          SelectionChanged="ModesList_SelectionChanged"
                          PreviewMouseRightButtonDown="SidebarList_PreviewMouseRightButtonDown"
@@ -209,7 +209,7 @@
                                 </Grid.ColumnDefinitions>
                                 <Border Grid.Column="0" CornerRadius="2" Margin="0,0,10,0"
                                         Background="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=(ItemsControl.AlternationIndex), Converter={StaticResource IndexToBrushConverter}}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontSize="13"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis"/>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -223,7 +223,7 @@
                     <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" VerticalAlignment="Center"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="PROJECTS"/></TextBlock>
                 </DockPanel>
 
-                <ListBox x:Name="ProjectsList" Grid.Row="4"
+                <ListBox x:Name="ProjectsList" Grid.Row="4" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          AlternationCount="3"
                          SelectionChanged="ProjectsList_SelectionChanged"
                          PreviewMouseRightButtonDown="SidebarList_PreviewMouseRightButtonDown"
@@ -268,7 +268,7 @@
                             </Button>
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type models:Project}">
-                            <Grid>
+                            <Grid ToolTip="{Binding Name}" ToolTipService.InitialShowDelay="700">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="4"/>
                                     <ColumnDefinition Width="*"/>
@@ -301,46 +301,37 @@
                     </ListBox.ItemContainerStyleSelector>
                 </ListBox>
 
-                <!-- Everything that isn't daily work lives in one quiet row of tools. -->
-                <UniformGrid Grid.Row="5" Rows="1" Margin="0,12,0,0">
-                    <Button Padding="2,8" Style="{DynamicResource GhostIconButton}" Click="SessionLog_Click" ToolTip="Session log"
-                            AutomationProperties.Name="Session Log">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE81C;" FontSize="16"/>
-                    </Button>
-                    <Button Padding="2,8" x:Name="SyncFolderButton" Style="{DynamicResource GhostIconButton}" Click="SyncFolder_Click" ToolTip="Sync folder"
-                            AutomationProperties.Name="Sync Folder">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8F7;" FontSize="16"/>
-                    </Button>
-                    <Button Padding="2,8" x:Name="StartupToggleButton" Style="{DynamicResource GhostIconButton}" Click="StartupToggle_Click" ToolTip="Start with Windows"
-                            AutomationProperties.Name="Start with Windows">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7E8;" FontSize="16"/>
-                    </Button>
-                    <Button Padding="2,8" x:Name="ThemeButton" Style="{DynamicResource GhostIconButton}" Click="OpenTheme_Click" ToolTip="Theme"
+                <!-- Everything that isn't daily work: one menu that says what each thing is, and the two used most beside it. -->
+                <DockPanel Grid.Row="5" Margin="0,12,0,0">
+                    <Button DockPanel.Dock="Right" Padding="8,7" x:Name="ThemeButton" Style="{DynamicResource GhostIconButton}" Click="OpenTheme_Click" ToolTip="Theme"
                             AutomationProperties.Name="Theme">
                         <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE790;" FontSize="16"/>
                     </Button>
-                    <Button Padding="2,8" x:Name="WidgetsButton" Style="{DynamicResource GhostIconButton}" Click="OpenWidgets_Click" ToolTip="Widgets for a second monitor"
-                            AutomationProperties.Name="Widgets">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7C4;" FontSize="16"/>
+                    <Button DockPanel.Dock="Right" Padding="8,7" Style="{DynamicResource GhostIconButton}" Click="SessionLog_Click" ToolTip="Session log"
+                            AutomationProperties.Name="Session Log">
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE81C;" FontSize="16"/>
                     </Button>
-                    <Button Padding="2,8" x:Name="SearchHideButton" Style="{DynamicResource GhostIconButton}" Click="OpenSearchHide_Click" ToolTip="Hide apps from Windows search"
-                            AutomationProperties.Name="Hide apps from search">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xED1A;" FontSize="16"/>
-                    </Button>
-                    <Button Padding="2,8" x:Name="StreamDeckButton" Style="{DynamicResource GhostIconButton}" Click="OpenStreamDeck_Click" ToolTip="Stream Deck"
-                            AutomationProperties.Name="Stream Deck">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8A9;" FontSize="16"/>
-                    </Button>
-                    <Button Padding="2,8" x:Name="KeepRunningButton" Style="{DynamicResource GhostIconButton}" Click="KeepRunning_Click"
-                            AutomationProperties.Name="Keep running in the background">
+                    <Button x:Name="SettingsButton" Style="{StaticResource NavRow}" Background="Transparent" Click="Settings_Click" AutomationProperties.Name="Settings">
                         <Button.ContextMenu>
-                            <ContextMenu>
+                            <ContextMenu x:Name="SettingsMenu">
+                                <MenuItem Header="Widgets for a second monitor…" Click="OpenWidgets_Click"/>
+                                <MenuItem Header="Stream Deck…" Click="OpenStreamDeck_Click"/>
+                                <MenuItem Header="Hide apps from Windows search…" Click="OpenSearchHide_Click"/>
+                                <MenuItem x:Name="SyncFolderItem" Header="Sync folder…" Click="SyncFolder_Click"/>
+                                <Separator/>
+                                <MenuItem x:Name="StartupItem" Header="Start with Windows" Click="StartupToggle_Click"/>
+                                <MenuItem x:Name="KeepRunningItem" Header="Keep running when closed" Click="KeepRunning_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Check for updates" Click="VersionButton_Click"/>
                                 <MenuItem Header="Quit BijouHub" Click="Quit_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE718;" FontSize="16"/>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE713;" FontSize="14" Margin="0,0,10,0" Foreground="{DynamicResource MutedTextBrush}"/>
+                            <TextBlock Text="Settings" FontSize="13"/>
+                        </DockPanel>
                     </Button>
-                </UniformGrid>
+                </DockPanel>
                 <Button x:Name="UpdateButton" Grid.Row="6" Style="{DynamicResource AccentButton}" Margin="0,10,0,0" Padding="10,8"
                         Click="UpdateButton_Click" Visibility="Collapsed"/>
                 </Grid>
@@ -366,17 +357,217 @@
                 <Image Source="{DynamicResource ScrewImage}" Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="5"/>
             </Grid>
             <Rectangle Fill="{DynamicResource DotGridBrush}" Visibility="{DynamicResource ClassicChromeVisibility}" IsHitTestVisible="False"/>
-            <Grid Margin="{DynamicResource ContentMargin}">
+            <Grid x:Name="ContentArea" Margin="{DynamicResource ContentMargin}">
+            <Grid.Resources>
+                <!-- A task's row, the same on Home and on the Tasks page. -->
+                <Style x:Key="GoalRowContainer" TargetType="ListBoxItem">
+                    <Setter Property="Focusable" Value="False"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="0,5,4,5">
+                                    <ContentPresenter/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Row" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+                <!-- Buttons that wait for the pointer. They keep their room, so nothing shifts when they show. -->
+                <Style x:Key="RowHoverButton" TargetType="Button">
+                    <Setter Property="Opacity" Value="0"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="Focusable" Value="False"/>
+                    <Setter Property="VerticalAlignment" Value="Center"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="Transparent" Padding="5,4"><ContentPresenter/></Border>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                            <Setter Property="Opacity" Value="1"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+                <Style x:Key="MetaText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                    <Setter Property="FontSize" Value="11.5"/>
+                    <Setter Property="VerticalAlignment" Value="Center"/>
+                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+                </Style>
+                <!-- One task: the words get the width, and what's known about it sits on a quiet line under them. -->
+                <DataTemplate x:Key="GoalRowTemplate">
+                    <Grid Background="Transparent" ContextMenuOpening="DailyGoalRow_ContextMenuOpening">
+                        <Grid.ContextMenu>
+                            <ContextMenu/>
+                        </Grid.ContextMenu>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="⠿" Foreground="{DynamicResource FaintTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                   Cursor="SizeAll" ToolTip="Drag to reorder">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Opacity" Value="0"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                            <Setter Property="Opacity" Value="1"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <CheckBox Grid.Column="1" IsChecked="{Binding Done, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,10,0"
+                                  AutomationProperties.Name="{Binding Text}"/>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <Grid>
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="14.5"
+                                           MouseLeftButtonDown="DailyGoalText_MouseLeftButtonDown" ToolTip="Double-click to edit">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Done}" Value="True">
+                                                    <Setter Property="TextDecorations" Value="Strikethrough"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                    <Setter Property="Visibility" Value="Hidden"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBox Text="{Binding Text, Mode=OneWay}" Padding="4,2" Margin="-5,-3,0,-3"
+                                         Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}"
+                                         IsVisibleChanged="DailyGoalEditor_IsVisibleChanged"
+                                         KeyDown="DailyGoalEditor_KeyDown" LostKeyboardFocus="DailyGoalEditor_LostKeyboardFocus"/>
+                            </Grid>
+                            <WrapPanel>
+                                <Button Click="DailyGoalChip_Click" Cursor="Hand" Focusable="False" Margin="0,2,12,0" ToolTip="Change the project"
+                                        AutomationProperties.Name="{Binding ProjectChip, StringFormat=Project: {0}}"
+                                        Visibility="{Binding ChipText, Converter={StaticResource EmptyToCollapsedConverter}}">
+                                    <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="6" Height="6" Margin="0,1,6,0" VerticalAlignment="Center" Fill="{Binding ChannelColor}"
+                                                 Visibility="{Binding ChannelColor, Converter={StaticResource EmptyToCollapsedConverter}}"/>
+                                        <TextBlock Text="{Binding ChipText}" Style="{StaticResource MetaText}"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="DailyGoalDue_Click" Cursor="Hand" Focusable="False" Margin="0,2,12,0" ToolTip="Change the date and time"
+                                        AutomationProperties.Name="{Binding DueChip, StringFormat=Due: {0}}"
+                                        Visibility="{Binding DueChip, Converter={StaticResource EmptyToCollapsedConverter}}">
+                                    <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                    <StackPanel Orientation="Horizontal">
+                                        <StackPanel.Resources>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource MetaText}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DueOverdue}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Resources>
+                                        <TextBlock Text="&#xE787;" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="0,1,5,0"/>
+                                        <TextBlock Text="{Binding DueChip}"/>
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Text="{Binding PaceText}" Style="{StaticResource MetaText}" Margin="0,2,12,0"
+                                           Visibility="{Binding PaceText, Converter={StaticResource EmptyToCollapsedConverter}}"/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                            <Button Style="{StaticResource RowHoverButton}" Click="GoalStart_Click" ToolTip="Start working on it" AutomationProperties.Name="Start working on it">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13" Foreground="{DynamicResource AccentBrush}"/>
+                            </Button>
+                            <!-- The sun puts a task on My Day or takes it off. On the Tasks page it stays lit for the ones that are. -->
+                            <Button Click="GoalMyDay_Click">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource RowHoverButton}">
+                                        <Setter Property="ToolTip" Value="Add to My Day"/>
+                                        <Setter Property="AutomationProperties.Name" Value="Add to My Day"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMyDay}" Value="True">
+                                                <Setter Property="ToolTip" Value="Take off My Day"/>
+                                                <Setter Property="AutomationProperties.Name" Value="Take off My Day"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Done}" Value="True">
+                                                <Setter Property="Visibility" Value="Hidden"/>
+                                            </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsMyDay}" Value="True"/>
+                                                    <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="ShowMyDay"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Opacity" Value="1"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="&#xE706;" FontSize="14">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource IconGlyph}">
+                                            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsMyDay}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Button>
+                            <Button Style="{StaticResource RowHoverButton}" Click="GoalMore_Click" ToolTip="Date, project, delete and more" AutomationProperties.Name="More">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE712;" FontSize="13" Foreground="{DynamicResource MutedTextBrush}"/>
+                            </Button>
+                            <Button Click="DailyGoalStar_Click" ToolTip="Star to pin it to the top" AutomationProperties.Name="Star">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource RowHoverButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Starred}" Value="True">
+                                                <Setter Property="Opacity" Value="1"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock FontSize="15">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="☆"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Starred}" Value="True">
+                                                    <Setter Property="Text" Value="★"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource HazardBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </Grid.Resources>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-
-            <Grid Grid.Column="0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
+            <Grid Grid.Column="0">
             <Border x:Name="ActiveSessionBanner" Visibility="Collapsed" Background="{DynamicResource CardBrush}" Effect="{DynamicResource GlowBanner}"
                     BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusBase}" Padding="12,7"
                     HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="Hand"
@@ -399,9 +590,11 @@
 
             <!-- Mode detail (idle, not launched) -->
             <StackPanel x:Name="ModeDetailPanel" Visibility="Collapsed">
-                <TextBlock x:Name="ModeDetailName" Style="{StaticResource HeadingText}" FontSize="26" Margin="0,0,0,20"/>
+                <TextBlock x:Name="ModeDetailName" Style="{StaticResource HeadingText}" FontSize="26" Margin="0,0,0,20" TextWrapping="Wrap"/>
 
                 <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,0,0,6"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="LAUNCH ITEMS"/></TextBlock>
+                <TextBlock x:Name="ModeNoItemsText" Text="Nothing to open yet. Add apps, folders or links with the edit button." TextWrapping="Wrap"
+                           Foreground="{DynamicResource MutedTextBrush}" Visibility="Collapsed"/>
                 <ItemsControl x:Name="ModeDetailLaunchItems" Margin="0,0,0,20">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -413,7 +606,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,0,0,6"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="BLOCKED"/></TextBlock>
+                <TextBlock x:Name="ModeBlockedLabel" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,0,0,6"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="BLOCKED"/></TextBlock>
                 <ItemsControl x:Name="ModeDetailBlockItems" Margin="0,0,0,28">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -444,9 +637,13 @@
                 <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,0,0,8"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="TIMERS"/></TextBlock>
                 <WrapPanel x:Name="ModeTimerTiles"/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                    <TextBox x:Name="ModeTimerBox" Width="120" VerticalContentAlignment="Center"
-                             TextChanged="ModeTimerBox_TextChanged" KeyDown="ModeTimerBox_KeyDown"
-                             ToolTip="How long: 45, 1:30, 2h. Right-click a saved timer to remove it."/>
+                    <Grid>
+                        <TextBox x:Name="ModeTimerBox" Width="120" VerticalContentAlignment="Center"
+                                 TextChanged="ModeTimerBox_TextChanged" KeyDown="ModeTimerBox_KeyDown" AutomationProperties.Name="Timer length"
+                                 ToolTip="How long: 45, 1:30, 2h, or 25/5 for a Pomodoro. Right-click a saved timer to remove it."/>
+                        <TextBlock x:Name="ModeTimerPlaceholder" Text="45, 2h, 25/5" FontSize="13" Margin="12,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedTextBrush}" IsHitTestVisible="False"/>
+                    </Grid>
                     <Button x:Name="ModeTimerStartButton" Margin="8,0,0,0" Padding="14,6" AutomationProperties.Name="Start"
                             Click="ModeTimerStart_Click" IsEnabled="False"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Start" VerticalAlignment="Center"/></StackPanel></Button>
                     <Button x:Name="ModeTimerSaveButton" Margin="8,0,0,0" Padding="14,6" AutomationProperties.Name="Save timer"
@@ -465,7 +662,7 @@
 
             <!-- Active session -->
             <StackPanel x:Name="ActiveSessionPanel" Visibility="Collapsed">
-                <TextBlock x:Name="ActiveModeName" Style="{StaticResource HeadingText}" FontSize="26" Margin="0,0,0,4"/>
+                <TextBlock x:Name="ActiveModeName" Style="{StaticResource HeadingText}" FontSize="26" Margin="0,0,0,4" TextWrapping="Wrap"/>
                 <TextBlock x:Name="ActiveContextText" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" Margin="0,0,0,4"/>
                 <TextBlock x:Name="ActiveStatus" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,24"/>
 
@@ -484,8 +681,13 @@
                             Margin="{DynamicResource TimerScreenBorderThickness}" IsHitTestVisible="False"/>
                 </Grid>
                 <!-- What you're working on: pick an open task, or add one. -->
-                <views:SessionTaskPicker x:Name="SessionTaskPicker" HorizontalAlignment="Stretch" MaxWidth="340" Margin="0,-12,0,24"/>
-                <StackPanel x:Name="BlockNotifications" Margin="0,0,0,28"/>
+                <Grid Margin="0,-12,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="340"/>
+                    </Grid.ColumnDefinitions>
+                    <views:SessionTaskPicker x:Name="SessionTaskPicker"/>
+                </Grid>
+                <StackPanel x:Name="BlockNotifications" Margin="0,0,0,10"/>
 
                 <WrapPanel>
                     <Button Margin="0,0,8,8" Padding="16,8" Click="FinishSession_Click" AutomationProperties.Name="Finish session" ToolTip="Finish and log this session"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE71A;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Finish" VerticalAlignment="Center"/></StackPanel></Button>
@@ -526,7 +728,7 @@
                                                        Foreground="{DynamicResource HazardBrush}" Margin="8,0,8,0" VerticalAlignment="Center"
                                                        Visibility="{Binding SubGoals.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=NonZero}"/>
                                             <TextBlock Grid.Column="3" Text="{Binding Weight, StringFormat={}{0}%}"
-                                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                                                       Foreground="{DynamicResource MutedTextBrush}" Margin="16,0,0,0" VerticalAlignment="Center"/>
                                         </Grid>
                                         <ItemsControl ItemsSource="{Binding SubGoals}" Margin="22,6,0,0">
                                             <ItemsControl.ItemTemplate>
@@ -542,7 +744,7 @@
                                                                   Checked="SessionGoal_Changed" Unchecked="SessionGoal_Changed"/>
                                                         <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                                                         <TextBlock Grid.Column="2" Text="{Binding Weight, StringFormat={}{0}%}"
-                                                                   Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                                                                   Foreground="{DynamicResource MutedTextBrush}" Margin="16,0,0,0" VerticalAlignment="Center"/>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -557,13 +759,15 @@
 
             <!-- Project detail -->
             <ScrollViewer x:Name="ProjectDetailPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                    <StackPanel MaxWidth="380" HorizontalAlignment="Left">
-                        <TextBlock x:Name="ProjectDetailName" Style="{StaticResource HeadingText}" FontSize="26" Margin="0,0,0,12"/>
+                    <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="560"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock x:Name="ProjectDetailName" Style="{StaticResource HeadingText}" FontSize="26" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
                         <!-- The next goal still to do, where the eye lands first. -->
-                        <Border x:Name="ProjectNextCard" Margin="0,0,0,18" Padding="14,10,14,12" Visibility="Collapsed"
-                                CornerRadius="{DynamicResource CornerRadiusBase}" Background="{DynamicResource CardBrush}"
-                                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="3,0,0,0">
+                        <ContentControl x:Name="ProjectNextCard" Style="{StaticResource LeadCard}" Margin="0,0,0,18" Padding="16,13,16,14" Visibility="Collapsed">
                             <StackPanel>
                                 <StackPanel x:Name="ProjectNextGoalPart">
                                     <TextBlock FontSize="11" Foreground="{DynamicResource AccentBrush}"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="UP NEXT"/></TextBlock>
@@ -576,7 +780,7 @@
                                                Foreground="{DynamicResource AccentBrush}"/>
                                 </StackPanel>
                             </StackPanel>
-                        </Border>
+                        </ContentControl>
 
                         <Border Width="320" Height="14" CornerRadius="7" Background="{DynamicResource CardBrush}"
                                 HorizontalAlignment="Left" Margin="0,0,0,4">
@@ -651,7 +855,7 @@
                         </ItemsControl>
 
                         <WrapPanel Margin="0,0,0,12">
-                            <Button Style="{DynamicResource AccentButton}" Padding="20,9" Click="StartProjectSession_Click" Margin="0,0,8,8" AutomationProperties.Name="Start session"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Start Session" VerticalAlignment="Center"/></StackPanel></Button>
+                            <Button Style="{DynamicResource AccentButton}" Padding="20,9" Click="StartProjectSession_Click" Margin="0,0,8,8" AutomationProperties.Name="Start session"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Start" VerticalAlignment="Center"/></StackPanel></Button>
                             <Button Padding="11,9" Click="LogTime_Click" Margin="0,0,8,8" ToolTip="Log time you worked away from BijouHub" AutomationProperties.Name="Log time"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE823;" FontSize="14"/></Button>
                             <Button Padding="11,9" Click="EditProject_Click" Margin="0,0,8,8" ToolTip="Edit project" AutomationProperties.Name="Edit project"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="14"/></Button>
                             <Button Padding="11,9" Click="DeleteProject_Click" Margin="0,0,8,8" ToolTip="Delete project" AutomationProperties.Name="Delete project"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE74D;" FontSize="14"/></Button>
@@ -668,565 +872,442 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
+                    </Grid>
             </ScrollViewer>
 
             <!-- Home dashboard -->
-            <ScrollViewer x:Name="HomePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                <StackPanel>
-                    <TextBlock x:Name="HomeWelcomeText" Style="{StaticResource HeadingText}" FontSize="28" Margin="0,0,0,4"/>
-                    <TextBlock x:Name="HomeGreetingText" FontSize="16" Margin="0,0,0,24" TextWrapping="Wrap" Effect="{DynamicResource GlowGreeting}"
-                               Foreground="{DynamicResource AccentBrush}"/>
-
-                    <!-- Today: the day's goals (type, Enter, repeat) beside a glance at time worked. -->
-                    <Grid x:Name="TodayGrid" Margin="0,0,0,28">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" MaxWidth="720"/>
-                            <ColumnDefinition Width="20"/>
-                            <ColumnDefinition Width="260"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <StackPanel x:Name="TodayGoalsColumn" Grid.Column="0">
-                            <DockPanel Margin="0,0,0,8" LastChildFill="False">
-                                <!-- Today's goals, or tomorrow's plan. -->
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
-                                    <Button x:Name="DayTodayTab" Click="DayToday_Click" Cursor="Hand" AutomationProperties.Name="Today" ToolTip="Today's goals">
-                                        <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                        <TextBlock x:Name="DayTodayText" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" FontWeight="SemiBold"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="TODAY"/></TextBlock>
-                                    </Button>
-                                    <Button x:Name="DayTomorrowTab" Click="DayTomorrow_Click" Cursor="Hand" Margin="14,0,0,0"
-                                            AutomationProperties.Name="Tomorrow" ToolTip="Plan tomorrow">
-                                        <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock x:Name="DayTomorrowText" Text="TOMORROW" FontSize="11" Foreground="{DynamicResource FaintTextBrush}"/>
-                                            <TextBlock x:Name="DayTomorrowCount" FontSize="11" Margin="5,0,0,0" Foreground="{DynamicResource AccentBrush}"/>
-                                            <Ellipse x:Name="PlanNudgeDot" Width="5" Height="5" Margin="5,0,0,1" VerticalAlignment="Center"
-                                                     Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
-                                        </StackPanel>
-                                    </Button>
-                                    <Button x:Name="DayUpcomingTab" Click="DayUpcoming_Click" Cursor="Hand" Margin="14,0,0,0"
-                                            AutomationProperties.Name="Upcoming" ToolTip="Everything dated after tomorrow">
-                                        <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock x:Name="DayUpcomingText" Text="UPCOMING" FontSize="11" Foreground="{DynamicResource FaintTextBrush}"/>
-                                            <TextBlock x:Name="DayUpcomingCount" FontSize="11" Margin="5,0,0,0" Foreground="{DynamicResource AccentBrush}"/>
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                                <TextBlock x:Name="DailyProgressText" DockPanel.Dock="Right" Foreground="{DynamicResource MutedTextBrush}"
-                                           FontSize="12" VerticalAlignment="Bottom"/>
-                                <Button DockPanel.Dock="Right" Margin="0,0,12,0" Click="TasksPopoutToggle_Click" Cursor="Hand" VerticalAlignment="Bottom"
-                                        ToolTip="Pop out the task list" AutomationProperties.Name="Pop out the task list on Home">
-                                    <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8A7;" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
-                                </Button>
-                                <Button DockPanel.Dock="Right" Margin="0,0,12,0" Click="NavTasks_Click" Cursor="Hand" VerticalAlignment="Bottom"
-                                        ToolTip="Open every list, full size" AutomationProperties.Name="Open all tasks">
-                                    <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE740;" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
-                                </Button>
-                                <Button x:Name="GoogleSyncButton" DockPanel.Dock="Right" Margin="0,0,14,0" Click="GoogleSync_Click"
-                                        Cursor="Hand" VerticalAlignment="Bottom" AutomationProperties.Name="Google Tasks sync">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border Background="Transparent">
-                                                <ContentPresenter/>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock x:Name="GoogleSyncGlyph" Style="{StaticResource IconGlyph}" FontSize="13"/>
-                                        <TextBlock x:Name="GoogleSyncText" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-                            </DockPanel>
-                            <!-- One tab per Google Tasks list group (EDITING, STUDY, LIFE…), plus All. -->
-                            <WrapPanel x:Name="GoalScopeTabs" Margin="0,0,0,4" Visibility="Collapsed"/>
-                            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                    CornerRadius="{DynamicResource CornerRadiusBase}" Padding="14,12">
-                                <StackPanel>
-<StackPanel.Resources>
-<Style x:Key="GoalRowContainer" TargetType="ListBoxItem">
-                                                <Setter Property="Focusable" Value="False"/>
-                                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate TargetType="ListBoxItem">
-                                                            <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="2,3">
-                                                                <ContentPresenter/>
-                                                            </Border>
-                                                            <ControlTemplate.Triggers>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
-                                                                </Trigger>
-                                                            </ControlTemplate.Triggers>
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Style>
-<DataTemplate x:Key="GoalRowTemplate">
-                                                <Grid Background="Transparent" ContextMenuOpening="DailyGoalRow_ContextMenuOpening">
-                                                    <Grid.ContextMenu>
-                                                        <ContextMenu/>
-                                                    </Grid.ContextMenu>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="18"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <!-- When it's due: a chip once dated (red when past), or a calendar on hover. -->
-                                                    <Grid Grid.Column="4" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                        <Border CornerRadius="9" Padding="7,2" BorderThickness="1" Cursor="Hand"
-                                                                Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                                                MouseLeftButtonUp="DailyGoalDueChip_Click" ToolTip="Change the date and time"
-                                                                Visibility="{Binding DueChip, Converter={StaticResource EmptyToCollapsedConverter}}">
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <StackPanel.Resources>
-                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                                        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                                        <Setter Property="FontSize" Value="11"/>
-                                                                        <Setter Property="VerticalAlignment" Value="Center"/>
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding DueOverdue}" Value="True">
-                                                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </StackPanel.Resources>
-                                                                <TextBlock Text="&#xE787;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="0,1,5,0"/>
-                                                                <TextBlock Text="{Binding DueChip}"/>
-                                                            </StackPanel>
-                                                        </Border>
-                                                        <Button Click="DailyGoalDue_Click" Focusable="False" Cursor="Hand" ToolTip="Add a date and time"
-                                                                AutomationProperties.Name="Add a date and time">
-                                                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="12" Margin="4,0"
-                                                                       Foreground="{DynamicResource FaintTextBrush}"/>
-                                                            <Button.Style>
-                                                                <Style TargetType="Button">
-                                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                                    <Style.Triggers>
-                                                                        <MultiDataTrigger>
-                                                                            <MultiDataTrigger.Conditions>
-                                                                                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
-                                                                                <Condition Binding="{Binding DueChip}" Value="{x:Null}"/>
-                                                                            </MultiDataTrigger.Conditions>
-                                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                                        </MultiDataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </Button.Style>
-                                                        </Button>
-                                                    </Grid>
-                                                    <TextBlock Text="⠿" Foreground="{DynamicResource FaintTextBrush}" VerticalAlignment="Center"
-                                                               HorizontalAlignment="Center" Cursor="SizeAll" ToolTip="Drag to reorder"/>
-                                                    <CheckBox Grid.Column="1" IsChecked="{Binding Done, Mode=TwoWay}" VerticalAlignment="Center"
-                                                              Margin="2,0,6,0" AutomationProperties.Name="{Binding Text}"/>
-                                                    <Button Grid.Column="2" Click="DailyGoalStar_Click" Cursor="Hand" VerticalAlignment="Center"
-                                                            Focusable="False" Margin="0,0,8,0" ToolTip="Star to pin it to the top"
-                                                            AutomationProperties.Name="Star">
-                                                        <Button.Template>
-                                                            <ControlTemplate TargetType="Button">
-                                                                <Border Background="Transparent" Padding="2,0">
-                                                                    <ContentPresenter/>
-                                                                </Border>
-                                                            </ControlTemplate>
-                                                        </Button.Template>
-                                                        <TextBlock FontSize="15">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Setter Property="Text" Value="☆"/>
-                                                                    <Setter Property="Foreground" Value="{DynamicResource FaintTextBrush}"/>
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding Starred}" Value="True">
-                                                                            <Setter Property="Text" Value="★"/>
-                                                                            <Setter Property="Foreground" Value="{DynamicResource HazardBrush}"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                    </Button>
-                                                    <Grid Grid.Column="3" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="14"
-                                                                   MouseLeftButtonDown="DailyGoalText_MouseLeftButtonDown" ToolTip="Double-click to edit">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding Done}" Value="True">
-                                                                            <Setter Property="TextDecorations" Value="Strikethrough"/>
-                                                                            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                                        </DataTrigger>
-                                                                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
-                                                                            <Setter Property="Visibility" Value="Hidden"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                        <TextBox Text="{Binding Text, Mode=OneWay}" Padding="4,2" Margin="-5,-3,0,-3"
-                                                                 Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                                 IsVisibleChanged="DailyGoalEditor_IsVisibleChanged"
-                                                                 KeyDown="DailyGoalEditor_KeyDown" LostKeyboardFocus="DailyGoalEditor_LostKeyboardFocus"/>
-                                                    </Grid>
-                                                    <Button Grid.Column="5" Margin="8,0,0,0" VerticalAlignment="Center" Cursor="Hand" Focusable="True"
-                                                            Click="DailyGoalChip_Click" ToolTip="Change the project"
-                                                            AutomationProperties.Name="{Binding ProjectChip, StringFormat=Project: {0}}">
-                                                      <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
-                                                      <Border CornerRadius="9" Padding="8,2"
-                                                            Background="{DynamicResource CardHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <Ellipse Width="6" Height="6" Margin="0,1,5,0" VerticalAlignment="Center" Fill="{Binding ChannelColor}"
-                                                                     Visibility="{Binding ChannelColor, Converter={StaticResource EmptyToCollapsedConverter}}"/>
-                                                            <TextBlock Text="{Binding ProjectChip}" FontSize="11" Foreground="{DynamicResource AccentBrush}">
-                                                                <TextBlock.Style>
-                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding NoProject}" Value="True">
-                                                                                <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </TextBlock.Style>
-                                                            </TextBlock>
-                                                        </StackPanel>
-                                                      </Border>
-                                                    </Button>
-                                                    <Button Grid.Column="6" Click="DailyGoalDelete_Click" Focusable="False" Cursor="Hand"
-                                                            Margin="6,0,2,0" VerticalAlignment="Center" ToolTip="Delete" AutomationProperties.Name="Delete goal">
-                                                        <Button.Template>
-                                                            <ControlTemplate TargetType="Button">
-                                                                <Border Background="Transparent" Padding="5,1">
-                                                                    <TextBlock Text="✕" FontSize="11" Foreground="{DynamicResource FaintTextBrush}"/>
-                                                                </Border>
-                                                            </ControlTemplate>
-                                                        </Button.Template>
-                                                        <Button.Style>
-                                                            <Style TargetType="Button">
-                                                                <Setter Property="Visibility" Value="Hidden"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Button.Style>
-                                                    </Button>
-                                                </Grid>
-                                            </DataTemplate>
-</StackPanel.Resources>
-                                    <DockPanel x:Name="CarryOverRow" Margin="0,0,0,10" LastChildFill="False" Visibility="Collapsed">
-                                        <Button x:Name="CarryOverButton" Padding="12,5" Click="CarryOver_Click"/>
-                                        <Button Content="Dismiss" Margin="8,0,0,0" Padding="10,5" Click="DismissCarryOver_Click"/>
-                                    </DockPanel>
-
-                                    <ListBox x:Name="DailyGoalsList" Margin="0,0,0,6" Background="Transparent" BorderThickness="0" Padding="0"
-                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                             ItemContainerStyle="{StaticResource GoalRowContainer}"
-                                             ItemTemplate="{StaticResource GoalRowTemplate}"/>
-                                    <!-- "Add a task" bar, Microsoft To Do style: type, Enter, repeat. -->
-                                    <Border x:Name="AddGoalBar" CornerRadius="6" BorderThickness="1" Padding="12,0" MinHeight="44"
-                                            Cursor="IBeam" MouseLeftButtonDown="AddGoalBar_MouseLeftButtonDown"
-                                            IsKeyboardFocusWithinChanged="AddGoalBar_IsKeyboardFocusWithinChanged">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
-                                                <Setter Property="BorderBrush" Value="Transparent"/>
-                                                <Style.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <!-- "+" at rest; an empty circle while typing, like To Do. -->
-                                            <TextBlock x:Name="AddGoalGlyph" Text="+" FontSize="22" Width="22" Margin="0,0,10,2"
-                                                       VerticalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
-                                            <Grid Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBox x:Name="DailyGoalInput" FontSize="14" Background="Transparent" BorderThickness="0" Padding="0"
-                                                         Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}"
-                                                         KeyDown="DailyGoalInput_KeyDown" TextChanged="DailyGoalInput_TextChanged"
-                                                         AutomationProperties.Name="Add a task">
-                                                    <TextBox.Template>
-                                                        <ControlTemplate TargetType="TextBox">
-                                                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
-                                                                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
-                                                        </ControlTemplate>
-                                                    </TextBox.Template>
-                                                </TextBox>
-                                                <TextBlock x:Name="DailyGoalPlaceholder" Text="Add a task" FontSize="14" Margin="2,0,0,0"
-                                                           Foreground="{DynamicResource AccentBrush}" IsHitTestVisible="False" VerticalAlignment="Center"/>
-                                            </Grid>
-                                            <Button x:Name="AddGoalDueButton" Grid.Column="2" Click="AddGoalDue_Click" Cursor="Hand" Margin="10,0,0,0"
-                                                    VerticalAlignment="Center" Focusable="False" Visibility="Collapsed" AutomationProperties.Name="Date and time">
-                                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="14" Foreground="{DynamicResource AccentBrush}"/>
-                                                    <TextBlock x:Name="AddGoalDueText" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
-                                                </StackPanel>
-                                            </Button>
-                                            <ComboBox x:Name="DailyGoalProjectCombo" Grid.Column="3" Width="150" Margin="10,6,0,6"
-                                                      Visibility="Collapsed" SelectionChanged="DailyGoalProjectCombo_SelectionChanged"
-                                                      ToolTip="Link new tasks to a project (optional)"/>
-                                        </Grid>
-                                    </Border>
-
-                                    <!-- Finished tasks, tucked away under the list; click to show or hide them. -->
-                                    <Button x:Name="DailyCompletedToggle" Click="DailyCompletedToggle_Click" Cursor="Hand" Margin="2,12,0,6"
-                                            HorizontalAlignment="Left" Focusable="False" Visibility="Collapsed" AutomationProperties.Name="Completed">
-                                        <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                        <TextBlock x:Name="DailyCompletedText" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
-                                    </Button>
-                                    <ListBox x:Name="DailyDoneList" Margin="0,0,0,6" Background="Transparent" BorderThickness="0" Padding="0"
-                                             Visibility="Collapsed" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                             ItemContainerStyle="{StaticResource GoalRowContainer}"
-                                             ItemTemplate="{StaticResource GoalRowTemplate}"/>
-
-                                    <TextBlock x:Name="DailyNotesLabel" Text="NOTES FOR TODAY" Foreground="{DynamicResource MutedTextBrush}" FontSize="10" Margin="2,14,0,4"/>
-                                    <TextBox x:Name="DailyNotesBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="220"
-                                             VerticalScrollBarVisibility="Auto" Padding="8,6" TextChanged="DailyNotesBox_TextChanged"
-                                             LostKeyboardFocus="DailyNotesBox_LostKeyboardFocus" AutomationProperties.Name="Notes for today"/>
-
-                                    <!-- Notes from earlier days, kept (greyed) until you delete them. -->
-                                    <StackPanel x:Name="PastNotesPanel" Visibility="Collapsed">
-                                        <TextBlock Text="EARLIER NOTES" Foreground="{DynamicResource MutedTextBrush}" FontSize="10" Margin="2,14,0,4"/>
-                                        <StackPanel x:Name="PastNotesList"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
+        <!-- Home answers one question first: what now? Under it, the tasks picked for today and the day's
+             plan. Everything else folds away below, each under a line that says what's in it. -->
+        <ScrollViewer x:Name="HomePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,4,0">
+                <DockPanel Margin="0,0,0,20">
+                    <!-- Time worked, filling toward the daily target; click to set the target. -->
+                    <Button x:Name="DailyTargetButton" DockPanel.Dock="Right" Click="DailyTarget_Click" Cursor="Hand" VerticalAlignment="Top" Margin="16,2,0,0"
+                            AutomationProperties.Name="Daily target" ToolTip="Set a daily target">
+                        <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock x:Name="HomeTodayText" FontSize="18" FontWeight="Bold" HorizontalAlignment="Right" Foreground="{DynamicResource AccentBrush}"/>
+                                <TextBlock x:Name="HomeTargetText" Text="worked today" FontSize="11.5" HorizontalAlignment="Right" Foreground="{DynamicResource MutedTextBrush}"/>
+                            </StackPanel>
+                            <Grid Width="54" Height="54">
+                                <Ellipse Stroke="{DynamicResource SoftBorderBrush}" StrokeThickness="5"/>
+                                <Path x:Name="DailyTargetArc" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Stroke="{DynamicResource AccentBrush}"/>
+                                <TextBlock x:Name="DailyTargetLabel" Text="+" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
                         </StackPanel>
+                    </Button>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="HomeWelcomeText" Style="{StaticResource HeadingText}" FontSize="28" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="HomeGreetingText" FontSize="14" Margin="0,2,0,0" TextWrapping="Wrap" Effect="{DynamicResource GlowGreeting}"
+                                   Foreground="{DynamicResource MutedTextBrush}"/>
+                    </StackPanel>
+                </DockPanel>
 
-                        <StackPanel x:Name="TodayStatsColumn" Grid.Column="2">
-                            <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,0,0,8"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="TODAY"/></TextBlock>
-                            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                    CornerRadius="{DynamicResource CornerRadiusBase}" Padding="16,14">
-                                <StackPanel>
-                                    <Grid Margin="0,0,0,14">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock x:Name="HomeTodayText" FontSize="32" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
-                                            <TextBlock x:Name="HomeTargetText" Text="worked today" Foreground="{DynamicResource MutedTextBrush}" FontSize="12"/>
-                                        </StackPanel>
-                                        <!-- Fills toward the daily target; click to set it. -->
-                                        <Button x:Name="DailyTargetButton" Grid.Column="1" Click="DailyTarget_Click" Cursor="Hand" VerticalAlignment="Center"
-                                                AutomationProperties.Name="Daily target" ToolTip="Set a daily target">
-                                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                            <Grid Width="54" Height="54">
-                                                <Ellipse Stroke="{DynamicResource SoftBorderBrush}" StrokeThickness="5"/>
-                                                <Path x:Name="DailyTargetArc" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                                      Stroke="{DynamicResource AccentBrush}"/>
-                                                <TextBlock x:Name="DailyTargetLabel" Text="+" FontSize="12" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Grid>
-                                        </Button>
-                                    </Grid>
-                                    <ItemsControl x:Name="HomeWeekBars">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <UniformGrid Rows="1"/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                    </ItemsControl>
-                                    <TextBlock x:Name="HomeWeekText" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" Margin="0,10,0,0"/>
-                                    <Button x:Name="WrapUpButton" Content="Wrap up the day" Margin="0,12,0,0" Padding="10,6" HorizontalAlignment="Left"
-                                            Click="WrapUpDay_Click" ToolTip="A summary of today, a note for tomorrow, and close your work apps"
-                                            AutomationProperties.Name="Wrap up the day"/>
-                                </StackPanel>
-                            </Border>
+                <!-- The one thing to do now. -->
+                <Grid x:Name="NextUpCard" Margin="0,0,0,24">
+                    <ContentControl Style="{StaticResource LeadCard}" Padding="20,18,18,18">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="NextUpLabel" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock x:Name="NextUpTitle" Style="{StaticResource HeadingText}" FontSize="21" Margin="0,3,0,0" TextWrapping="Wrap"
+                                       MaxHeight="84" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="NextUpDetail" FontSize="12.5" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedTextBrush}"/>
+                            <TextBlock x:Name="NextUpThen" FontSize="12" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedTextBrush}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="18,0,0,0">
+                            <Button x:Name="NextUpStart" Style="{DynamicResource AccentButton}" Padding="20,10" MinWidth="104" Click="NextUpStart_Click"/>
+                            <Button x:Name="NextUpDone" Style="{StaticResource QuietButton}" HorizontalAlignment="Center" Margin="0,5,0,0" Click="NextUpDone_Click"
+                                    Content="Mark done" AutomationProperties.Name="Mark the next task done"/>
                         </StackPanel>
                     </Grid>
+                    </ContentControl>
+                    <!-- How far into the block (or the session) it is. -->
+                    <Border x:Name="NextUpTrack" Height="3" VerticalAlignment="Bottom" Margin="1,0,1,1" Background="{DynamicResource ProgressFillBrush}"
+                            RenderTransformOrigin="0,0.5" Visibility="Collapsed">
+                        <Border.RenderTransform><ScaleTransform x:Name="NextUpFill" ScaleX="0"/></Border.RenderTransform>
+                    </Border>
+                </Grid>
 
-                    <!-- Project board (formerly the separate BijouBoard app). -->
-                    <DockPanel Margin="0,0,0,10" LastChildFill="False">
-                        <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" VerticalAlignment="Center"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="PROJECTS"/></TextBlock>
-                        <Button DockPanel.Dock="Right" Style="{DynamicResource GhostIconButton}" HorizontalAlignment="Right" Padding="7,5" Click="RefreshBoard_Click"
-                                ToolTip="Refresh — script progress comes from BijouDocs, matched by project name"
-                                AutomationProperties.Name="Refresh projects"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72C;" FontSize="13"/></Button>
-                    </DockPanel>
-                    <WrapPanel x:Name="BoardChannelPills" Margin="0,0,0,2"/>
-                    <WrapPanel x:Name="BoardSummary" Margin="0,0,0,12"/>
-                    <ItemsControl x:Name="BoardCards">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border x:Name="CardBorder" Width="{DynamicResource BoardCardWidth}" Margin="0,0,14,14" Padding="16,14" BorderThickness="1"
-                                        CornerRadius="{DynamicResource CornerRadiusBase}" Cursor="Hand" MouseLeftButtonUp="BoardCard_Click"
-                                        AutomationProperties.Name="{Binding Title}">
+                <Grid x:Name="TodayGrid" Margin="0,0,0,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="24"/>
+                        <ColumnDefinition Width="300"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel x:Name="TodayGoalsColumn" Grid.Column="0">
+                        <DockPanel Margin="0,0,0,8" LastChildFill="False">
+                            <!-- What's picked for today, tomorrow's plan, or what's further out. -->
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <Button x:Name="DayTodayTab" Click="DayToday_Click" Cursor="Hand" Margin="0" AutomationProperties.Name="My Day" ToolTip="What you picked for today">
+                                    <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="DayTodayText" FontSize="11" Foreground="{DynamicResource FaintTextBrush}"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="MY DAY"/></TextBlock>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="DayTomorrowTab" Click="DayTomorrow_Click" Cursor="Hand" Margin="16,0,0,0" AutomationProperties.Name="Tomorrow" ToolTip="Plan tomorrow">
+                                    <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="DayTomorrowText" FontSize="11" Foreground="{DynamicResource FaintTextBrush}">TOMORROW</TextBlock>
+                                        <TextBlock x:Name="DayTomorrowCount" FontSize="11" Margin="5,0,0,0" Foreground="{DynamicResource AccentBrush}"/>
+                                        <Ellipse x:Name="PlanNudgeDot" Width="5" Height="5" Margin="5,0,0,1" VerticalAlignment="Center"
+                                                 Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="DayUpcomingTab" Click="DayUpcoming_Click" Cursor="Hand" Margin="16,0,0,0" AutomationProperties.Name="Upcoming" ToolTip="Everything dated after tomorrow">
+                                    <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="DayUpcomingText" FontSize="11" Foreground="{DynamicResource FaintTextBrush}">UPCOMING</TextBlock>
+                                        <TextBlock x:Name="DayUpcomingCount" FontSize="11" Margin="5,0,0,0" Foreground="{DynamicResource AccentBrush}"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock x:Name="DailyProgressText" DockPanel.Dock="Right" Foreground="{DynamicResource MutedTextBrush}"
+                                       FontSize="12" VerticalAlignment="Bottom"/>
+                            <Button DockPanel.Dock="Right" Margin="0,0,12,0" Click="TasksPopoutToggle_Click" Cursor="Hand" VerticalAlignment="Bottom"
+                                    ToolTip="Pop out the task list" AutomationProperties.Name="Pop out the task list on Home">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8A7;" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
+                            </Button>
+                            <Button x:Name="GoogleSyncButton" DockPanel.Dock="Right" Margin="0,0,14,0" Click="GoogleSync_Click"
+                                    Cursor="Hand" VerticalAlignment="Bottom" AutomationProperties.Name="Google Tasks sync">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="GoogleSyncGlyph" Style="{StaticResource IconGlyph}" FontSize="13"/>
+                                    <TextBlock x:Name="GoogleSyncText" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </DockPanel>
+                        <!-- One tab per Google Tasks list group (EDITING, STUDY, LIFE…), plus All: over Tomorrow and
+                             Upcoming, or over the suggestions on My Day (see HostScopeTabs). -->
+                        <ContentControl x:Name="ScopeHostTop" Focusable="False">
+                            <WrapPanel x:Name="GoalScopeTabs" Margin="0,0,0,4" Visibility="Collapsed"/>
+                        </ContentControl>
+                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                CornerRadius="{DynamicResource CornerRadiusBase}" Padding="10,10,12,12">
+                            <StackPanel>
+                                <TextBlock x:Name="MyDayEmptyText" FontSize="13" Margin="8,6,8,12" TextWrapping="Wrap" Visibility="Collapsed"
+                                           Foreground="{DynamicResource MutedTextBrush}"/>
+                                <ListBox x:Name="DailyGoalsList" Margin="0,0,0,8" Background="Transparent" BorderThickness="0" Padding="0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                         ItemContainerStyle="{StaticResource GoalRowContainer}"
+                                         ItemTemplate="{StaticResource GoalRowTemplate}"/>
+                                <!-- "Add a task" bar, Microsoft To Do style: type, Enter, repeat. -->
+                                <Border x:Name="AddGoalBar" CornerRadius="6" BorderThickness="1" Padding="12,0" MinHeight="44"
+                                        Cursor="IBeam" MouseLeftButtonDown="AddGoalBar_MouseLeftButtonDown"
+                                        IsKeyboardFocusWithinChanged="AddGoalBar_IsKeyboardFocusWithinChanged">
                                     <Border.Style>
                                         <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                                            <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                                            <Setter Property="BorderBrush" Value="Transparent"/>
                                             <Style.Triggers>
-                                                <!-- Not started: kept small and a little quiet; the rest is in its tooltip, so nothing moves under the pointer. -->
-                                                <DataTrigger Binding="{Binding StatusLabel}" Value="Not started">
-                                                    <Setter Property="Opacity" Value="0.8"/>
-                                                    <Setter Property="ToolTip" Value="{Binding Summary}"/>
-                                                    <Setter Property="ToolTipService.InitialShowDelay" Value="500"/>
-                                                </DataTrigger>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                                     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                                    <Setter Property="Opacity" Value="1"/>
                                                 </Trigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <StackPanel>
-                                        <Border Height="3" CornerRadius="2" Margin="-16,-14,-16,11" Background="{Binding Project.ChannelColor}"
-                                                Visibility="{Binding Project.ChannelColor, Converter={StaticResource EmptyToCollapsedConverter}}"/>
-                                        <WrapPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis" MaxWidth="190"/>
-                                            <Border CornerRadius="4" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                    Background="{Binding StatusTone, Converter={StaticResource ToneBrushConverter}, ConverterParameter=Soft}">
-                                                <TextBlock Text="{Binding StatusPillText}" FontSize="10" FontWeight="Bold"
-                                                           Foreground="{Binding StatusTone, Converter={StaticResource ToneBrushConverter}}"/>
-                                            </Border>
-                                            <Border CornerRadius="4" Padding="7,2" Margin="6,0,0,0" VerticalAlignment="Center" BorderThickness="1"
-                                                    BorderBrush="{DynamicResource HazardBrush}" ToolTip="The main project in its channel"
-                                                    Visibility="{Binding Project.IsMain, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                <TextBlock Text="★ MAIN" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource HazardBrush}"/>
-                                            </Border>
-                                        </WrapPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding Project.ChannelName, Converter={StaticResource EmptyToCollapsedConverter}}">
-                                            <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding Project.ChannelColor}"/>
-                                            <TextBlock Text="{Binding Project.ChannelName}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"/>
-                                        </StackPanel>
-                                        <TextBlock x:Name="SubtitleText" Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0"/>
-
-                                        <!-- When it's due: a quiet line, colored only as the date gets close. -->
-                                        <DockPanel Margin="0,8,0,0" Visibility="{Binding DueLabel, Converter={StaticResource EmptyToCollapsedConverter}}"
-                                                   AutomationProperties.Name="{Binding DueLabel}">
-                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"
-                                                       Foreground="{Binding DueTone, Converter={StaticResource ToneBrushConverter}}"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding DueRelative}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                       Foreground="{Binding DueTone, Converter={StaticResource ToneBrushConverter}}"/>
-                                            <TextBlock Text="{Binding DueLabel}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        </DockPanel>
-
-                                        <!-- The rest; a project that hasn't been started leaves it out (see its tooltip). -->
-                                        <StackPanel x:Name="Details" Margin="0,14,0,0">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="62"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/>
-                                            </Grid.RowDefinitions>
-                                            <TextBlock Text="SCRIPT" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,0,7"/>
-                                            <DockPanel Grid.Column="1" Margin="0,0,0,7">
-                                                <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center"
-                                                         Fill="{Binding ScriptTone, Converter={StaticResource ToneBrushConverter}}"/>
-                                                <TextBlock Text="{Binding ScriptLabel}" FontSize="13"/>
-                                                <TextBlock Text="{Binding ScriptDetail, StringFormat=' — {0}'}" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"
-                                                           ToolTip="{Binding ScriptDetail}"/>
-                                            </DockPanel>
-                                            <TextBlock Grid.Row="1" Text="TIME" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
-                                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
-                                                <TextBlock Text="{Binding TimeThisWeek}" FontSize="13" FontWeight="SemiBold"/>
-                                                <TextBlock Text=" this week" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <!-- "+" at rest; an empty circle while typing, like To Do. -->
+                                        <TextBlock x:Name="AddGoalGlyph" Text="+" FontSize="22" Width="22" Margin="0,0,10,2"
+                                                   VerticalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
+                                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBox x:Name="DailyGoalInput" FontSize="14" Background="Transparent" BorderThickness="0" Padding="0"
+                                                     Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}"
+                                                     KeyDown="DailyGoalInput_KeyDown" TextChanged="DailyGoalInput_TextChanged"
+                                                     AutomationProperties.Name="Add a task">
+                                                <TextBox.Template>
+                                                    <ControlTemplate TargetType="TextBox">
+                                                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                                                    </ControlTemplate>
+                                                </TextBox.Template>
+                                            </TextBox>
+                                            <TextBlock x:Name="DailyGoalPlaceholder" Text="Add a task" FontSize="14" Margin="2,0,0,0"
+                                                       Foreground="{DynamicResource AccentBrush}" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <Button x:Name="AddGoalDueButton" Grid.Column="2" Click="AddGoalDue_Click" Cursor="Hand" Margin="10,0,0,0"
+                                                VerticalAlignment="Center" Focusable="False" Visibility="Collapsed" AutomationProperties.Name="Date and time">
+                                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="14" Foreground="{DynamicResource AccentBrush}"/>
+                                                <TextBlock x:Name="AddGoalDueText" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
                                             </StackPanel>
-                                        </Grid>
-
-                                        <TextBlock Text="{Binding GoalsText}" FontSize="12" Margin="0,14,0,6"/>
-                                        <Grid Height="6">
-                                            <Border CornerRadius="3" Background="{DynamicResource SoftBorderBrush}"/>
-                                            <Border CornerRadius="3" Background="{DynamicResource AccentBrush}" RenderTransformOrigin="0,0.5">
-                                                <Border.RenderTransform>
-                                                    <ScaleTransform ScaleX="{Binding GoalsFraction}"/>
-                                                </Border.RenderTransform>
-                                            </Border>
-                                        </Grid>
-                                        <TextBlock Text="{Binding NextGoal}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,8,0,0"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Visibility="{Binding NextGoal, Converter={StaticResource EmptyToCollapsedConverter}}"/>
-                                        </StackPanel>
-                                    </StackPanel>
+                                        </Button>
+                                        <ComboBox x:Name="DailyGoalProjectCombo" Grid.Column="3" Width="150" Margin="10,6,0,6"
+                                                  Visibility="Collapsed" SelectionChanged="DailyGoalProjectCombo_SelectionChanged"
+                                                  ToolTip="Link new tasks to a project (optional)"/>
+                                    </Grid>
                                 </Border>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding StatusLabel}" Value="Not started">
-                                        <Setter TargetName="Details" Property="Visibility" Value="Collapsed"/>
-                                        <Setter TargetName="SubtitleText" Property="Visibility" Value="Collapsed"/>
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock x:Name="BoardEmptyText" Visibility="Collapsed" Foreground="{DynamicResource MutedTextBrush}" FontSize="12"
-                               Text="No projects yet — add one with the + next to Projects."/>
-                    <Border Height="14"/>
 
-                    <Button x:Name="QuickLaunchToggle" Click="QuickLaunchToggle_Click" HorizontalAlignment="Left" Cursor="Hand" Focusable="False" Margin="0,0,0,8"
-                            ToolTip="Show or hide Quick Launch" AutomationProperties.Name="Quick Launch">
-                        <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="0,2"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="QUICK LAUNCH"/></TextBlock>
-                            <TextBlock x:Name="QuickLaunchChevron" Style="{StaticResource IconGlyph}" FontSize="9" Margin="8,0,0,0" Foreground="{DynamicResource MutedTextBrush}"/>
+                                <!-- The rest of the tasks, a click away from today. Opens by itself while nothing's picked. -->
+                                <Button x:Name="SuggestToggle" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="SuggestToggle_Click"
+                                        AutomationProperties.Name="Pick from your tasks"/>
+                                <StackPanel x:Name="SuggestPanel" Visibility="Collapsed" Margin="8,4,0,0">
+                                    <ContentControl x:Name="ScopeHostSuggest" Focusable="False" Margin="0,2,0,2"/>
+                                    <StackPanel x:Name="SuggestList"/>
+                                </StackPanel>
+
+                                <!-- Finished tasks, tucked away under the list; click to show or hide them. -->
+                                <Button x:Name="DailyCompletedToggle" Style="{StaticResource QuietButton}" Click="DailyCompletedToggle_Click" Margin="0,4,0,0"
+                                        HorizontalAlignment="Left" Focusable="False" Visibility="Collapsed" AutomationProperties.Name="Completed">
+                                    <TextBlock x:Name="DailyCompletedText" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
+                                </Button>
+                                <ListBox x:Name="DailyDoneList" Margin="0,2,0,0" Background="Transparent" BorderThickness="0" Padding="0"
+                                         Visibility="Collapsed" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                         ItemContainerStyle="{StaticResource GoalRowContainer}"
+                                         ItemTemplate="{StaticResource GoalRowTemplate}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Today's blocks, from the calendar. -->
+                    <StackPanel x:Name="TodayPlanColumn" Grid.Column="2">
+                        <DockPanel Margin="0,0,0,8" LastChildFill="False">
+                            <TextBlock FontSize="11" FontWeight="SemiBold" VerticalAlignment="Bottom" Foreground="{DynamicResource MutedTextBrush}"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="TODAY'S PLAN"/></TextBlock>
+                            <Button DockPanel.Dock="Right" Click="PlanDay_Click" Cursor="Hand" VerticalAlignment="Bottom" ToolTip="Block out your day on the calendar"
+                                    AutomationProperties.Name="Plan my day">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                <TextBlock Text="Plan my day" FontSize="12" Foreground="{DynamicResource AccentBrush}"/>
+                            </Button>
+                        </DockPanel>
+                        <Border x:Name="PlanCard" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                CornerRadius="{DynamicResource CornerRadiusBase}" Padding="8,8">
+                            <StackPanel x:Name="PlanList"/>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Project board (formerly the separate BijouBoard app). -->
+                <Expander x:Name="FoldProjects" Style="{StaticResource HomeFold}" Header="PROJECTS">
+                    <StackPanel>
+                        <DockPanel LastChildFill="True">
+                            <Button DockPanel.Dock="Right" Style="{DynamicResource GhostIconButton}" VerticalAlignment="Top" Padding="7,5" Click="RefreshBoard_Click"
+                                    ToolTip="Refresh — script progress comes from BijouDocs, matched by project name"
+                                    AutomationProperties.Name="Refresh projects"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72C;" FontSize="13"/></Button>
+                            <WrapPanel x:Name="BoardChannelPills" Margin="0,0,8,8"/>
+                        </DockPanel>
+                        <ItemsControl x:Name="BoardCards">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="CardBorder" Width="{DynamicResource BoardCardWidth}" Margin="0,0,14,14" Padding="16,14" BorderThickness="1"
+                                            CornerRadius="{DynamicResource CornerRadiusBase}" Cursor="Hand" MouseLeftButtonUp="BoardCard_Click"
+                                            AutomationProperties.Name="{Binding Title}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                                                <Style.Triggers>
+                                                    <!-- Not started: kept small and a little quiet; the rest is in its tooltip, so nothing moves under the pointer. -->
+                                                    <DataTrigger Binding="{Binding StatusLabel}" Value="Not started">
+                                                        <Setter Property="Opacity" Value="0.8"/>
+                                                        <Setter Property="ToolTip" Value="{Binding Summary}"/>
+                                                        <Setter Property="ToolTipService.InitialShowDelay" Value="500"/>
+                                                    </DataTrigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter Property="Opacity" Value="1"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel>
+                                            <Border Height="3" CornerRadius="2" Margin="-16,-14,-16,11" Background="{Binding Project.ChannelColor}"
+                                                    Visibility="{Binding Project.ChannelColor, Converter={StaticResource EmptyToCollapsedConverter}}"/>
+                                            <WrapPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" MaxWidth="190"/>
+                                                <Border CornerRadius="4" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                        Background="{Binding StatusTone, Converter={StaticResource ToneBrushConverter}, ConverterParameter=Soft}">
+                                                    <TextBlock Text="{Binding StatusPillText}" FontSize="10" FontWeight="Bold"
+                                                               Foreground="{Binding StatusTone, Converter={StaticResource ToneBrushConverter}}"/>
+                                                </Border>
+                                                <Border CornerRadius="4" Padding="7,2" Margin="6,0,0,0" VerticalAlignment="Center" BorderThickness="1"
+                                                        BorderBrush="{DynamicResource HazardBrush}" ToolTip="The main project in its channel"
+                                                        Visibility="{Binding Project.IsMain, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <TextBlock Text="★ MAIN" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource HazardBrush}"/>
+                                                </Border>
+                                            </WrapPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding Project.ChannelName, Converter={StaticResource EmptyToCollapsedConverter}}">
+                                                <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding Project.ChannelColor}"/>
+                                                <TextBlock Text="{Binding Project.ChannelName}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="SubtitleText" Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0"/>
+
+                                            <!-- When it's due: a quiet line, colored only as the date gets close. -->
+                                            <DockPanel Margin="0,8,0,0" Visibility="{Binding DueLabel, Converter={StaticResource EmptyToCollapsedConverter}}"
+                                                       AutomationProperties.Name="{Binding DueLabel}">
+                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                           Foreground="{Binding DueTone, Converter={StaticResource ToneBrushConverter}}"/>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding DueRelative}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           Foreground="{Binding DueTone, Converter={StaticResource ToneBrushConverter}}"/>
+                                                <TextBlock Text="{Binding DueLabel}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+
+                                            <!-- The rest; a project that hasn't been started leaves it out (see its tooltip). -->
+                                            <StackPanel x:Name="Details" Margin="0,14,0,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="62"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Text="SCRIPT" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,0,7"/>
+                                                <DockPanel Grid.Column="1" Margin="0,0,0,7">
+                                                    <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                             Fill="{Binding ScriptTone, Converter={StaticResource ToneBrushConverter}}"/>
+                                                    <TextBlock Text="{Binding ScriptLabel}" FontSize="13"/>
+                                                    <TextBlock Text="{Binding ScriptDetail, StringFormat=' — {0}'}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"
+                                                               ToolTip="{Binding ScriptDetail}"/>
+                                                </DockPanel>
+                                                <TextBlock Grid.Row="1" Text="TIME" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding TimeThisWeek}" FontSize="13" FontWeight="SemiBold"/>
+                                                    <TextBlock Text=" this week" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding GoalsText}" FontSize="12" Margin="0,14,0,6"/>
+                                            <Grid Height="6">
+                                                <Border CornerRadius="3" Background="{DynamicResource SoftBorderBrush}"/>
+                                                <Border CornerRadius="3" Background="{DynamicResource AccentBrush}" RenderTransformOrigin="0,0.5">
+                                                    <Border.RenderTransform>
+                                                        <ScaleTransform ScaleX="{Binding GoalsFraction}"/>
+                                                    </Border.RenderTransform>
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Text="{Binding NextGoal}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,8,0,0"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Visibility="{Binding NextGoal, Converter={StaticResource EmptyToCollapsedConverter}}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding StatusLabel}" Value="Not started">
+                                            <Setter TargetName="Details" Property="Visibility" Value="Collapsed"/>
+                                            <Setter TargetName="SubtitleText" Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="BoardEmptyText" Visibility="Collapsed" Foreground="{DynamicResource MutedTextBrush}" FontSize="12"
+                                   Text="No projects yet — add one with the + next to Projects."/>
+                    </StackPanel>
+                </Expander>
+
+                <Expander x:Name="FoldNotes" Style="{StaticResource HomeFold}" Header="NOTES FOR TODAY">
+                    <StackPanel>
+                        <TextBox x:Name="DailyNotesBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="84" MaxHeight="260"
+                                 VerticalScrollBarVisibility="Auto" Padding="10,8" TextChanged="DailyNotesBox_TextChanged"
+                                 LostKeyboardFocus="DailyNotesBox_LostKeyboardFocus" AutomationProperties.Name="Notes for today"/>
+                        <!-- Notes from earlier days, kept (greyed) until you delete them. -->
+                        <StackPanel x:Name="PastNotesPanel" Visibility="Collapsed">
+                            <TextBlock Text="EARLIER NOTES" Foreground="{DynamicResource MutedTextBrush}" FontSize="10" Margin="2,14,0,4"/>
+                            <StackPanel x:Name="PastNotesList"/>
                         </StackPanel>
-                    </Button>
-                    <WrapPanel x:Name="QuickLaunchPanel" Margin="0,0,0,24"/>
-                </StackPanel>
-            </ScrollViewer>
+                    </StackPanel>
+                </Expander>
 
-            <!-- Calendar: a month of due dates and worked time, or the same as a timeline. -->
+                <Expander x:Name="FoldWeek" Style="{StaticResource HomeFold}" Header="THIS WEEK">
+                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" MaxWidth="560" HorizontalAlignment="Left"
+                            CornerRadius="{DynamicResource CornerRadiusBase}" Padding="16,14">
+                        <StackPanel>
+                            <ItemsControl x:Name="HomeWeekBars" MinWidth="320">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Rows="1"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <TextBlock x:Name="HomeWeekText" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" Margin="0,10,0,0"/>
+                            <Button x:Name="WrapUpButton" Content="Wrap up the day" Margin="0,12,0,0" Padding="10,6" HorizontalAlignment="Left"
+                                    Click="WrapUpDay_Click" ToolTip="A summary of today, a note for tomorrow, and close your work apps"
+                                    AutomationProperties.Name="Wrap up the day"/>
+                        </StackPanel>
+                    </Border>
+                </Expander>
+
+                <Expander x:Name="FoldQuickLaunch" Style="{StaticResource HomeFold}" Header="QUICK LAUNCH">
+                    <WrapPanel x:Name="QuickLaunchPanel"/>
+                </Expander>
+                <Border Height="16"/>
+            </StackPanel>
+        </ScrollViewer>
+
+            <!-- Calendar: a day to block out, with the tasks beside it; or the week, the month, a timeline. -->
             <Grid x:Name="CalendarPanel" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <DockPanel Margin="0,0,0,16">
-                    <StackPanel x:Name="CalendarControls" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom"/>
-                    <TextBlock x:Name="CalendarTitle" Style="{StaticResource HeadingText}" FontSize="28" Foreground="{DynamicResource AccentBrush}"/>
-                </DockPanel>
+                <!-- The controls sit beside the title, or under it when there isn't room for both. -->
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="CalendarTitle" Style="{StaticResource HeadingText}" FontSize="28" TextTrimming="CharacterEllipsis"/>
+                    <WrapPanel x:Name="CalendarControls" Grid.Column="1" VerticalAlignment="Center"/>
+                </Grid>
                 <Grid x:Name="CalendarBody" Grid.Row="1"/>
             </Grid>
 
-            <!-- Tasks: every list, full size, like Microsoft To Do. -->
+            <!-- Tasks: every list, full size, like Microsoft To Do. The lists stand at the left, or in a row over the
+                 tasks when there isn't room (FitTasks). -->
             <Grid x:Name="TasksPanel" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="230"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,18,0">
+                <ScrollViewer x:Name="TasksNavScroll" Grid.Column="0" Width="220" VerticalScrollBarVisibility="Auto" Margin="0,0,20,0">
                     <StackPanel x:Name="TaskListsNav"/>
                 </ScrollViewer>
                 <Grid Grid.Column="1">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <DockPanel Margin="0,0,0,16">
+                    <DockPanel Margin="0,0,0,14">
                         <Button x:Name="TasksPopoutButton" DockPanel.Dock="Right" Click="TasksPopoutToggle_Click" Cursor="Hand" Focusable="False"
                                 VerticalAlignment="Bottom" Margin="4,0,0,2" ToolTip="Pop out the task list" AutomationProperties.Name="Pop out the task list">
                             <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
@@ -1245,243 +1326,34 @@
                             <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE712;" FontSize="16" Margin="6,4"
                                        Foreground="{DynamicResource MutedTextBrush}"/>
                         </Button>
-                        <TextBlock x:Name="TasksCountText" DockPanel.Dock="Right" VerticalAlignment="Bottom" FontSize="12" Margin="0,0,0,6"
+                        <TextBlock x:Name="TasksCountText" DockPanel.Dock="Right" VerticalAlignment="Bottom" FontSize="12" Margin="10,0,0,6"
                                    Foreground="{DynamicResource MutedTextBrush}"/>
-                        <TextBlock x:Name="TasksTitle" Style="{StaticResource HeadingText}" FontSize="28" Foreground="{DynamicResource AccentBrush}"/>
+                        <TextBlock x:Name="TasksTitle" Style="{StaticResource HeadingText}" FontSize="28" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+                    <WrapPanel x:Name="TaskListsRow" Grid.Row="1" Margin="0,0,0,8" Visibility="Collapsed"/>
+                    <ScrollViewer x:Name="TasksScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
                         <StackPanel>
-                            <ItemsControl x:Name="TasksOpenList" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border x:Name="Card" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource SoftBorderBrush}" BorderThickness="1"
-                                        CornerRadius="6" Padding="12,10" Margin="0,0,0,4" ContextMenuOpening="DailyGoalRow_ContextMenuOpening">
-                                    <Border.ContextMenu>
-                                        <ContextMenu/>
-                                    </Border.ContextMenu>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <CheckBox IsChecked="{Binding Done, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                                  AutomationProperties.Name="{Binding Text}"/>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <Grid>
-                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="15"
-                                                           MouseLeftButtonDown="DailyGoalText_MouseLeftButtonDown" ToolTip="Double-click to edit">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Done}" Value="True">
-                                                                    <Setter Property="TextDecorations" Value="Strikethrough"/>
-                                                                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
-                                                                    <Setter Property="Visibility" Value="Hidden"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                                <TextBox Text="{Binding Text, Mode=OneWay}" Padding="4,2" Margin="-5,-3,0,-3"
-                                                         Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                         IsVisibleChanged="DailyGoalEditor_IsVisibleChanged"
-                                                         KeyDown="DailyGoalEditor_KeyDown" LostKeyboardFocus="DailyGoalEditor_LostKeyboardFocus"/>
-                                            </Grid>
-                                            <!-- Under the task: its list (on the cross-list views) and when it's due. -->
-                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                                <StackPanel.Resources>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                        <Setter Property="FontSize" Value="11"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                    </Style>
-                                                </StackPanel.Resources>
-                                                <Button Margin="0,0,12,0" Cursor="Hand" Click="DailyGoalChip_Click" ToolTip="Change the project"
-                                                        AutomationProperties.Name="{Binding ProjectChip, StringFormat=Project: {0}}">
-                                                    <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
-                                                    <StackPanel Orientation="Horizontal" Background="Transparent">
-                                                        <Ellipse Width="6" Height="6" Margin="0,1,5,0" VerticalAlignment="Center" Fill="{Binding ChannelColor}"
-                                                                 Visibility="{Binding ChannelColor, Converter={StaticResource EmptyToCollapsedConverter}}"/>
-                                                        <TextBlock Text="{Binding ProjectChip}"/>
-                                                    </StackPanel>
-                                                </Button>
-                                                <StackPanel Orientation="Horizontal" Cursor="Hand" MouseLeftButtonUp="DailyGoalDueChip_Click" ToolTip="Change the date and time"
-                                                            Visibility="{Binding DueChip, Converter={StaticResource EmptyToCollapsedConverter}}" Background="Transparent">
-                                                    <TextBlock Text="&#xE787;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="0,1,5,0"/>
-                                                    <TextBlock Text="{Binding DueChip}">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                                <Setter Property="FontSize" Value="11"/>
-                                                                <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding DueOverdue}" Value="True">
-                                                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <Button Grid.Column="2" Click="DailyGoalDue_Click" Focusable="False" Cursor="Hand" Margin="8,0,4,0"
-                                                VerticalAlignment="Center" ToolTip="Date and time" AutomationProperties.Name="Date and time">
-                                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="14" Margin="4"
-                                                       Foreground="{DynamicResource FaintTextBrush}"/>
-                                        </Button>
-                                        <Button Grid.Column="3" Click="DailyGoalStar_Click" Focusable="False" Cursor="Hand" VerticalAlignment="Center"
-                                                ToolTip="Important" AutomationProperties.Name="Star">
-                                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                            <TextBlock FontSize="17" Margin="4,0">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="☆"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource FaintTextBrush}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Starred}" Value="True">
-                                                                <Setter Property="Text" Value="★"/>
-                                                                <Setter Property="Foreground" Value="{DynamicResource HazardBrush}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Button>
-                                    </Grid>
-                                </Border>
-                                <DataTemplate.Triggers>
-                                    <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
-                                    </Trigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock x:Name="TasksEmptyText" Text="Nothing here. Add a task below." Margin="2,6,0,0"
-                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="13" Visibility="Collapsed"/>
-                            <Button x:Name="TasksCompletedToggle" Click="TasksCompletedToggle_Click" Cursor="Hand" Margin="0,14,0,8"
+                            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    CornerRadius="{DynamicResource CornerRadiusBase}" Padding="6,6,8,6">
+                                <StackPanel>
+                                    <ListBox x:Name="TasksOpenList" Tag="ShowMyDay" Background="Transparent" BorderThickness="0" Padding="0"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                             ItemContainerStyle="{StaticResource GoalRowContainer}" ItemTemplate="{StaticResource GoalRowTemplate}"/>
+                                    <TextBlock x:Name="TasksEmptyText" Margin="10,10,10,12" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource MutedTextBrush}" FontSize="13" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+                            <Button x:Name="TasksCompletedToggle" Style="{StaticResource QuietButton}" Click="TasksCompletedToggle_Click" Margin="6,10,0,4"
                                     HorizontalAlignment="Left" Focusable="False" AutomationProperties.Name="Completed">
-                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
                                 <TextBlock x:Name="TasksCompletedText" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
                             </Button>
-                            <ItemsControl x:Name="TasksDoneList" Focusable="False" Visibility="Collapsed">
-                                <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border x:Name="Card" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource SoftBorderBrush}" BorderThickness="1"
-                                        CornerRadius="6" Padding="12,10" Margin="0,0,0,4" ContextMenuOpening="DailyGoalRow_ContextMenuOpening">
-                                    <Border.ContextMenu>
-                                        <ContextMenu/>
-                                    </Border.ContextMenu>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <CheckBox IsChecked="{Binding Done, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                                  AutomationProperties.Name="{Binding Text}"/>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <Grid>
-                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="15"
-                                                           MouseLeftButtonDown="DailyGoalText_MouseLeftButtonDown" ToolTip="Double-click to edit">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Done}" Value="True">
-                                                                    <Setter Property="TextDecorations" Value="Strikethrough"/>
-                                                                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
-                                                                    <Setter Property="Visibility" Value="Hidden"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                                <TextBox Text="{Binding Text, Mode=OneWay}" Padding="4,2" Margin="-5,-3,0,-3"
-                                                         Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                         IsVisibleChanged="DailyGoalEditor_IsVisibleChanged"
-                                                         KeyDown="DailyGoalEditor_KeyDown" LostKeyboardFocus="DailyGoalEditor_LostKeyboardFocus"/>
-                                            </Grid>
-                                            <!-- Under the task: its list (on the cross-list views) and when it's due. -->
-                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                                <StackPanel.Resources>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                        <Setter Property="FontSize" Value="11"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                    </Style>
-                                                </StackPanel.Resources>
-                                                <Button Margin="0,0,12,0" Cursor="Hand" Click="DailyGoalChip_Click" ToolTip="Change the project"
-                                                        AutomationProperties.Name="{Binding ProjectChip, StringFormat=Project: {0}}">
-                                                    <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
-                                                    <StackPanel Orientation="Horizontal" Background="Transparent">
-                                                        <Ellipse Width="6" Height="6" Margin="0,1,5,0" VerticalAlignment="Center" Fill="{Binding ChannelColor}"
-                                                                 Visibility="{Binding ChannelColor, Converter={StaticResource EmptyToCollapsedConverter}}"/>
-                                                        <TextBlock Text="{Binding ProjectChip}"/>
-                                                    </StackPanel>
-                                                </Button>
-                                                <StackPanel Orientation="Horizontal" Cursor="Hand" MouseLeftButtonUp="DailyGoalDueChip_Click" ToolTip="Change the date and time"
-                                                            Visibility="{Binding DueChip, Converter={StaticResource EmptyToCollapsedConverter}}" Background="Transparent">
-                                                    <TextBlock Text="&#xE787;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="0,1,5,0"/>
-                                                    <TextBlock Text="{Binding DueChip}">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                                <Setter Property="FontSize" Value="11"/>
-                                                                <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding DueOverdue}" Value="True">
-                                                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <Button Grid.Column="2" Click="DailyGoalDue_Click" Focusable="False" Cursor="Hand" Margin="8,0,4,0"
-                                                VerticalAlignment="Center" ToolTip="Date and time" AutomationProperties.Name="Date and time">
-                                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="14" Margin="4"
-                                                       Foreground="{DynamicResource FaintTextBrush}"/>
-                                        </Button>
-                                        <Button Grid.Column="3" Click="DailyGoalStar_Click" Focusable="False" Cursor="Hand" VerticalAlignment="Center"
-                                                ToolTip="Important" AutomationProperties.Name="Star">
-                                            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                            <TextBlock FontSize="17" Margin="4,0">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="☆"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource FaintTextBrush}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Starred}" Value="True">
-                                                                <Setter Property="Text" Value="★"/>
-                                                                <Setter Property="Foreground" Value="{DynamicResource HazardBrush}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Button>
-                                    </Grid>
-                                </Border>
-                                <DataTemplate.Triggers>
-                                    <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
-                                    </Trigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <ListBox x:Name="TasksDoneList" Visibility="Collapsed" Margin="6,0,8,0" Background="Transparent" BorderThickness="0" Padding="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                     ItemContainerStyle="{StaticResource GoalRowContainer}" ItemTemplate="{StaticResource GoalRowTemplate}"/>
                         </StackPanel>
                     </ScrollViewer>
                     <!-- Add a task to this list. -->
-                    <Border Grid.Row="2" Background="{DynamicResource CardHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    <Border Grid.Row="3" Background="{DynamicResource CardHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                             CornerRadius="6" Padding="14,0" MinHeight="48" Margin="0,10,6,0" Cursor="IBeam"
                             MouseLeftButtonDown="TasksAddBar_MouseLeftButtonDown">
                         <Grid>
@@ -1519,38 +1391,55 @@
                 </Grid>
             </Grid>
 
+            <!-- "Deleted …  Undo": what was just done, for a few seconds. -->
+            <Border x:Name="UndoToast" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Panel.ZIndex="20" Visibility="Collapsed"
+                    Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource CornerRadiusBase}" Padding="16,6,6,6" MaxWidth="520">
+                <DockPanel>
+                    <Button x:Name="UndoToastButton" DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Foreground="{DynamicResource AccentBrush}" Margin="12,0,0,0"
+                            Content="Undo" Click="UndoToast_Click" AutomationProperties.Name="Undo"/>
+                    <TextBlock x:Name="UndoToastText" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </Border>
+
             <!-- The date-and-time picker, opened from a calendar icon (Home, Tasks, or a task). -->
             <Popup x:Name="DuePopup" StaysOpen="False" AllowsTransparency="True" Placement="Bottom" PopupAnimation="Fade">
                 <views:DuePicker x:Name="DuePickerControl"/>
             </Popup>
             </Grid>
 
-            <!-- Shared notes panel: toggleable, shown alongside Project Detail or Active Session -->
-            <StackPanel x:Name="NotesPanel" Grid.Column="1" Width="420" Margin="24,0,0,0" Visibility="Collapsed">
+            <!-- Shared notes panel: toggleable, shown alongside Project Detail or Active Session. As tall as the window,
+                 and as wide as leaves the page beside it its room (FitNotes). -->
+            <Grid x:Name="NotesPanel" Grid.Column="1" Width="420" Margin="24,0,0,0" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
                 <DockPanel LastChildFill="False" Margin="0,0,0,8">
                     <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" VerticalAlignment="Center"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="MY NOTES"/></TextBlock>
                     <Button DockPanel.Dock="Right" Style="{DynamicResource GhostIconButton}" HorizontalAlignment="Right" Padding="7,4" Click="OpenKeybinds_Click"
                             ToolTip="Keyboard shortcuts" AutomationProperties.Name="Keyboard shortcuts"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE765;" FontSize="14"/></Button>
                 </DockPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                    <Button Padding="9,6" Click="NotesBold_Click" ToolTip="Bold" AutomationProperties.Name="Bold"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8DD;" FontSize="12"/></Button>
-                    <Button Padding="9,6" Margin="4,0,0,0" Click="NotesItalic_Click" ToolTip="Italic" AutomationProperties.Name="Italic"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8DB;" FontSize="12"/></Button>
-                    <Button Padding="9,6" Margin="4,0,0,0" Click="NotesHeading_Click" ToolTip="Heading" AutomationProperties.Name="Heading"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8E9;" FontSize="12"/></Button>
-                    <Button Padding="9,6" Margin="4,0,0,0" Click="NotesBullet_Click" ToolTip="Bullet list" AutomationProperties.Name="Bullet list"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8FD;" FontSize="12"/></Button>
-                    <Button Padding="9,6" Margin="4,0,0,0" Click="NotesChecklist_Click" ToolTip="Checklist" AutomationProperties.Name="Checklist"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE9D5;" FontSize="12"/></Button>
-                    <ComboBox x:Name="NotesFontSizeCombo" Width="56" Margin="8,0,0,0" SelectionChanged="NotesFontSizeCombo_SelectionChanged" ToolTip="Font size"/>
-                    <StackPanel Margin="2,0,0,0" VerticalAlignment="Stretch">
+                <WrapPanel Grid.Row="1" Margin="0,0,0,4">
+                    <Button Padding="9,6" Margin="0,0,4,4" Click="NotesBold_Click" ToolTip="Bold" AutomationProperties.Name="Bold"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8DD;" FontSize="12"/></Button>
+                    <Button Padding="9,6" Margin="0,0,4,4" Click="NotesItalic_Click" ToolTip="Italic" AutomationProperties.Name="Italic"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8DB;" FontSize="12"/></Button>
+                    <Button Padding="9,6" Margin="0,0,4,4" Click="NotesHeading_Click" ToolTip="Heading" AutomationProperties.Name="Heading"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8E9;" FontSize="12"/></Button>
+                    <Button Padding="9,6" Margin="0,0,4,4" Click="NotesBullet_Click" ToolTip="Bullet list" AutomationProperties.Name="Bullet list"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8FD;" FontSize="12"/></Button>
+                    <Button Padding="9,6" Margin="0,0,4,4" Click="NotesChecklist_Click" ToolTip="Checklist" AutomationProperties.Name="Checklist"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE9D5;" FontSize="12"/></Button>
+                    <ComboBox x:Name="NotesFontSizeCombo" Width="56" Margin="4,0,0,4" SelectionChanged="NotesFontSizeCombo_SelectionChanged" ToolTip="Font size"/>
+                    <StackPanel Margin="2,0,8,4" VerticalAlignment="Stretch">
                         <Button Content="▲" FontSize="8" Padding="4,1" Height="15" Click="NotesFontSizeUp_Click"/>
                         <Button Content="▼" FontSize="8" Padding="4,1" Height="15" Margin="0,1,0,0" Click="NotesFontSizeDown_Click"/>
                     </StackPanel>
-                    <ComboBox x:Name="NotesFontFamilyCombo" Width="150" Margin="8,0,0,0" SelectionChanged="NotesFontFamilyCombo_SelectionChanged" ToolTip="Font"/>
-                </StackPanel>
-                <RichTextBox x:Name="NotesRichBox" Height="440"
+                    <ComboBox x:Name="NotesFontFamilyCombo" Width="126" Margin="0,0,0,4" SelectionChanged="NotesFontFamilyCombo_SelectionChanged" ToolTip="Font"/>
+                </WrapPanel>
+                <RichTextBox x:Name="NotesRichBox" Grid.Row="2" MinHeight="200"
                              Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}"
                              BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                              Padding="12" AcceptsTab="True" VerticalScrollBarVisibility="Auto"
                              PreviewMouseLeftButtonDown="NotesRichBox_PreviewMouseLeftButtonDown"/>
-            </StackPanel>
+            </Grid>
             </Grid>
         </Grid>
         </Grid>

@@ -109,8 +109,11 @@
     <SolidColorBrush x:Key="CheckBoxForegroundChecked" Color="#2A1A4A"/>
     <SolidColorBrush x:Key="CheckBoxForegroundUncheckedPointerOver" Color="#2A1A4A"/>
     <SolidColorBrush x:Key="CheckBoxForegroundCheckedPointerOver" Color="#2A1A4A"/>
-    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#B99BE6"/>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#6A5794"/>
     <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="#C81D92"/>
+    <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" Color="#6A5794"/>
+    <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#4F3D78"/>
+    <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#4F3D78"/>
     <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">4</CornerRadius>
     <Color x:Key="SystemAccentColor">#C81D92</Color>

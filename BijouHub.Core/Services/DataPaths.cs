@@ -18,15 +18,15 @@ public static class DataPaths
             ? overrideDir
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BijouHub"));
 
-    public static string SyncDir
+    // A chosen folder that isn't there is never made here: it's a cloud drive that's away for a moment, and an
+    // empty one in its place would look like everything in it was gone.
+    public static string SyncDir => new AppSettingsStore().Load().DataFolderPath is { } chosen && !string.IsNullOrWhiteSpace(chosen) ? chosen : EnsureDir(LocalDir);
+
+    // Everything kept in SyncDir, for bringing it along when a sync folder is chosen the first time.
+    public static readonly string[] SyncedFiles =
     {
-        get
-        {
-            var settings = new AppSettingsStore().Load();
-            var dir = string.IsNullOrWhiteSpace(settings.DataFolderPath) ? LocalDir : settings.DataFolderPath;
-            return EnsureDir(dir);
-        }
-    }
+        "projects.json", "channels.json", "events.json", "sessions.json", "daily.json", "paces.json", "playlists.json", "task-order.json", "notes.txt"
+    };
 
     private static string EnsureDir(string dir)
     {

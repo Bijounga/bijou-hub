@@ -108,10 +108,16 @@ public partial class MainWindow
 
     private void Quit_Click(object? sender, RoutedEventArgs e) => QuitApp();
 
-    private void QuitApp()
+    private async void QuitApp()
     {
         _quitting = true;
         if (_tray != null) _tray.IsVisible = false;
+        CloseUndo(final: true);
+        if (_googlePending > 0)
+        {
+            Hide(); // gone as far as the eye can see, while the last change to a task gets a moment to reach Google
+            for (var i = 0; i < 40 && _googlePending > 0; i++) await Task.Delay(100);
+        }
         Close();
     }
 }

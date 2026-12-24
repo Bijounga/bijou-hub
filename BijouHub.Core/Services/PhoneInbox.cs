@@ -95,9 +95,9 @@ public static class PhoneInbox
 
     private static IEnumerable<string> Lines(string? text) => Clean(text).Split('\n').Select(l => l.Trim());
 
-    // Folds the waiting files into the projects. `save` runs before any file is deleted, so a change
-    // is never only in memory. Returns the projects that changed.
-    public static List<Project> TakeFrom(string syncFolder, IReadOnlyCollection<Project> projects, Action save,
+    // Folds the waiting files into the projects. `save` runs before any file is deleted, and says whether it's
+    // saved, so a change is never only in memory. Returns the projects that changed.
+    public static List<Project> TakeFrom(string syncFolder, IReadOnlyCollection<Project> projects, Func<bool> save,
         Action<Project, string>? appendNote = null)
     {
         var folder = Path.Combine(syncFolder, FolderName);
@@ -125,7 +125,7 @@ public static class PhoneInbox
             if (change.Kind == PhoneChange.Pad)
             {
                 var pad = Path.Combine(syncFolder, "notes.txt");
-                var current = File.Exists(pad) ? File.ReadAllText(pad) : "";
+                if (SyncedFile.Read(pad) is not { } current) continue; // busy: next time
                 AtomicFile.WriteAllText(pad, MergePad(current, change.Base, change.Text ?? ""));
                 taken.Add(file);
                 continue;
@@ -143,7 +143,7 @@ public static class PhoneInbox
         }
         if (taken.Count == 0) return changed;
 
-        save();
+        if (!save()) return changed; // the files stay: applying them again does nothing
         foreach (var file in taken)
         {
             try { File.Delete(file); }

@@ -75,20 +75,46 @@
             <Setter Property="Foreground" Value="{DynamicResource PrimaryInkBrush}"/>
         </Style>
 
-        <!-- Ghost: icon tools in the sidebar and quiet inline actions. -->
-        <Style Selector="Button.ghost">
+        <!-- Ghost: icon tools in the sidebar and quiet inline actions. Quiet: the same for words. -->
+        <Style Selector="Button.ghost, Button.quiet">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
             <Setter Property="Padding" Value="7"/>
             <Setter Property="CornerRadius" Value="6"/>
         </Style>
-        <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.quiet">
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
-        <Style Selector="Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+        </Style>
+        <!-- One in the accent color: the thing to press if you press anything. (Not called accent: Fluent's own style of that name fills the button.) -->
+        <Style Selector="Button.quiet.lead">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Button.quiet.lead:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <!-- A whole row of a list: it fills the width, and lights up under the pointer. -->
+        <Style Selector="Button.row">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <!-- Only what's in it: no face and no edge, whatever the pointer does. -->
+        <Style Selector="Button.plain">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="Button.plain:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.plain:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
         </Style>
         <Style Selector="Button.ghost.on">
             <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
@@ -109,6 +135,71 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}"/>
+        </Style>
+
+        <!-- The one card on a page that says what to do next: the accent around it and a wash of it from the corner. -->
+        <Style Selector="ContentControl.leadcard">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                                CornerRadius="{DynamicResource ControlCornerRadius}"/>
+                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" Opacity="0.17" IsHitTestVisible="False">
+                            <Border.OpacityMask>
+                                <RadialGradientBrush Center="0%,0%" GradientOrigin="0%,0%" RadiusX="85%" RadiusY="170%">
+                                    <GradientStop Color="#FF000000" Offset="0"/>
+                                    <GradientStop Color="#59000000" Offset="0.45"/>
+                                    <GradientStop Color="#00000000" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Border.OpacityMask>
+                        </Border>
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <!-- A section of Home that folds away: the whole line opens it, and its Tag sums up what's inside. -->
+        <Style Selector="ToggleButton.foldhead">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Row" Background="Transparent" CornerRadius="6" Padding="7,10" Margin="0,2">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.foldhead:pointerover /template/ Border#Row">
+            <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+        </Style>
+        <Style Selector="Expander.homefold">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel>
+                        <Border Height="1" Background="{DynamicResource SoftBorderBrush}"/>
+                        <ToggleButton Classes="foldhead" IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
+                                      AutomationProperties.Name="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}">
+                            <DockPanel>
+                                <controls:LineIcon Name="Chevron" Kind="chevron" Width="11" Height="11" Margin="0,0,8,0" Foreground="{DynamicResource MutedTextBrush}"/>
+                                <TextBlock Classes="label" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <TextBlock Classes="muted" Margin="20,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                           Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            </DockPanel>
+                        </ToggleButton>
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Margin="7,6,0,22" IsVisible="{TemplateBinding IsExpanded}"/>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Expander.homefold:expanded /template/ controls|LineIcon#Chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)"/>
         </Style>
 
         <!-- Sidebar lists: cards with a hover lift and an accent edge when selected. -->

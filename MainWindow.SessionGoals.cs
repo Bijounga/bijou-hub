@@ -5,8 +5,7 @@ using BijouHub.Services;
 
 namespace BijouHub;
 
-// Two small things on Home and the timer page: the project's goals under the running timer (so they can
-// be looked at and ticked off without leaving it), and Quick Launch folding shut.
+// The project's goals under the running timer, so they can be looked at and ticked off without leaving it.
 public partial class MainWindow
 {
     // The goals of the project being worked on, under the timer. Nothing for a session with no project.
@@ -44,20 +43,5 @@ public partial class MainWindow
         settings.SessionGoalsHidden = !settings.SessionGoalsHidden;
         _settingsStore.Save(settings);
         ApplySessionGoalsFold();
-    }
-
-    private void ApplyQuickLaunchFold()
-    {
-        var hidden = _settingsStore.Load().QuickLaunchHidden;
-        QuickLaunchPanel.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
-        QuickLaunchChevron.Text = hidden ? "\uE76C" : "\uE70D";
-    }
-
-    private void QuickLaunchToggle_Click(object sender, RoutedEventArgs e)
-    {
-        var settings = _settingsStore.Load();
-        settings.QuickLaunchHidden = !settings.QuickLaunchHidden;
-        _settingsStore.Save(settings);
-        ApplyQuickLaunchFold();
     }
 }

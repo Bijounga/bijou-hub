@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using BijouHub.Mac.Controls;
 using BijouHub.Models;
 using BijouHub.Mac.Views;
@@ -13,31 +14,39 @@ using BijouHub.Services.GoogleTasks;
 
 namespace BijouHub.Mac;
 
-// The Tasks page: every list at full size, like Microsoft To Do. Smart lists (Today, Important,
-// Planned, All) and each category's lists on the left; the chosen list's tasks on the right with
-// its own add bar. It shows the same goals as Home. Same behavior as Windows.
+// The Tasks page: every list at full size, like Microsoft To Do. Smart lists (My Day, Important,
+// Planned, All) and each category's lists on the left (over the tasks on a narrow window); the chosen
+// list's tasks on the right with its own add bar. It shows the same goals as Home. Same behavior as Windows.
 public partial class MainWindow
 {
     private sealed record TaskView(string Key, string Title, Func<DailyGoal, bool> Includes, ListTarget? Target);
 
-    private string _taskViewKey = "today";
+    private const double TasksSideBySideAt = 640; // wide enough for the lists beside the tasks
+
+    private string _taskViewKey = "all";
     private TaskView? _taskView;
     private readonly ObservableCollection<DailyGoal> _tasksOpenItems = new();
     private readonly ObservableCollection<DailyGoal> _tasksDoneItems = new();
     private bool _showCompleted;
+    private bool _showEmptyLists;
 
     private void InitTasksPage()
     {
         TasksOpenList.ItemsSource = _tasksOpenItems;
         TasksDoneList.ItemsSource = _tasksDoneItems;
+        TasksOpenList.AddHandler(DragDrop.DragOverEvent, GoalList_DragOver);
+        TasksOpenList.AddHandler(DragDrop.DropEvent, GoalList_Drop);
+        TasksPanel.SizeChanged += (_, _) => FitTasks();
     }
 
-    private void NavHome_Click(object? sender, RoutedEventArgs e)
+    private void FitTasks()
     {
-        ModesList.SelectedItem = null;
-        ProjectsList.SelectedItem = null;
-        ShowHome();
+        var beside = TasksPanel.Bounds.Width >= TasksSideBySideAt;
+        TasksNavScroll.IsVisible = beside;
+        TaskListsRow.IsVisible = !beside;
     }
+
+    private void NavHome_Click(object? sender, RoutedEventArgs e) => ShowHome();
 
     private void NavTasks_Click(object? sender, RoutedEventArgs e) => ShowTasks();
 
@@ -62,8 +71,7 @@ public partial class MainWindow
 
     private void ShowTasks()
     {
-        ModesList.SelectedItem = null;
-        ProjectsList.SelectedItem = null;
+        ClearSidebarSelection();
         _detailProject = null;
         ShowOnly(TasksPanel);
         LoadDailyPlan();
@@ -74,7 +82,7 @@ public partial class MainWindow
 
     private IEnumerable<TaskView> TaskViews()
     {
-        yield return new TaskView("today", "Today", g => !g.IsPlannedAfter(TodayKey), null);
+        yield return new TaskView("today", "My Day", g => g.Done || OnMyDay(g), null);
         yield return new TaskView("important", "Important", g => g.Starred, null);
         yield return new TaskView("planned", "Planned", g => g.Due != null, null);
         yield return new TaskView("all", "All tasks", _ => true, null);
@@ -102,9 +110,10 @@ public partial class MainWindow
         _taskView = views.FirstOrDefault(v => v.Key == _taskViewKey) ?? views[0];
         _taskViewKey = _taskView.Key;
         BuildTaskListsNav(views);
+        BuildTaskListsRow(views);
 
-        Sync(_tasksOpenItems, _dailyGoals.Where(g => !g.Done && _taskView.Includes(g)));
-        Sync(_tasksDoneItems, _dailyGoals.Where(g => g.Done && _taskView.Includes(g)));
+        Sync(_tasksOpenItems, _dailyGoals.Where(g => (!g.Done || g.IsLeaving) && _taskView.Includes(g)));
+        Sync(_tasksDoneItems, _dailyGoals.Where(g => g.Done && !g.IsLeaving && _taskView.Includes(g)));
 
         TasksTitle.Text = _taskView.Target is { Group: var group } && group != EditingGroup && GoogleMode
             ? $"{GroupLabel(group)} · {_taskView.Title}"
@@ -112,11 +121,15 @@ public partial class MainWindow
         TasksCountText.Text = _tasksOpenItems.Count == 0 ? "" : $"{_tasksOpenItems.Count} open";
         TasksListMenuButton.IsVisible = GoogleMode && _taskView.Target != null;
         TasksEmptyText.IsVisible = _tasksOpenItems.Count == 0;
+        TasksEmptyText.Text = _taskView.Key == "today" && _dailyGoals.Any(g => !g.Done)
+            ? "Nothing picked for today. In All tasks, click the sun on the ones you want."
+            : "Nothing here. Add a task below.";
         TasksCompletedToggle.IsVisible = _tasksDoneItems.Count > 0;
         TasksCompletedText.Text = $"{(_showCompleted ? "▾" : "▸")}  Completed today  {_tasksDoneItems.Count}";
         TasksDoneList.IsVisible = _showCompleted && _tasksDoneItems.Count > 0;
         TasksInputPlaceholder.Text = _taskView.Key switch
         {
+            "today" => "Add a task to My Day",
             "important" => "Add an important task",
             "planned" => "Add a task for today",
             _ when _taskView.Target != null => $"Add a task to {_taskView.Title}",
@@ -124,20 +137,29 @@ public partial class MainWindow
         };
     }
 
-    // Only touches the shown list when what's in it actually changed.
+    // Only touches the rows that came, went or moved, so the rest stay as they are.
     private static void Sync(ObservableCollection<DailyGoal> shown, IEnumerable<DailyGoal> wanted)
     {
         var desired = wanted.ToList();
-        if (desired.SequenceEqual(shown)) return;
-        shown.Clear();
-        foreach (var goal in desired) shown.Add(goal);
+        var staying = desired.ToHashSet();
+        for (var i = shown.Count - 1; i >= 0; i--)
+            if (!staying.Contains(shown[i])) shown.RemoveAt(i);
+        for (var i = 0; i < desired.Count; i++)
+        {
+            if (i < shown.Count && shown[i] == desired[i]) continue;
+            var at = shown.IndexOf(desired[i]);
+            if (at < 0) shown.Insert(i, desired[i]);
+            else shown.Move(at, i);
+        }
     }
 
     private void BuildTaskListsNav(List<TaskView> views)
     {
         TaskListsNav.Children.Clear();
+        // Every video has a list, and most of them have nothing in them: those wait behind one line.
+        var empty = views.Where(v => v.Target != null && v.Key != _taskViewKey && !_dailyGoals.Any(g => !g.Done && v.Includes(g))).ToList();
         string? lastGroup = "";
-        foreach (var view in views)
+        foreach (var view in _showEmptyLists ? views : views.Except(empty))
         {
             var group = view.Target?.Group;
             if (view.Target != null && group != lastGroup)
@@ -149,6 +171,59 @@ public partial class MainWindow
             }
             TaskListsNav.Children.Add(BuildTaskListRow(view));
         }
+        if (empty.Count == 0) return;
+        var toggle = new Button
+        {
+            Content = _showEmptyLists ? "Hide empty lists" : empty.Count == 1 ? "1 empty list" : $"{empty.Count} empty lists",
+            Classes = { "quiet" }, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 12, 0, 0)
+        };
+        Avalonia.Automation.AutomationProperties.SetName(toggle, _showEmptyLists ? "Hide empty lists" : "Show empty lists");
+        toggle.Click += (_, _) =>
+        {
+            _showEmptyLists = !_showEmptyLists;
+            RefreshTasksPage();
+        };
+        TaskListsNav.Children.Add(toggle);
+    }
+
+    private void PickTaskView(TaskView view)
+    {
+        _taskViewKey = view.Key;
+        RefreshTasksPage();
+        TasksInput.Focus();
+    }
+
+    // The same lists on a narrow window: the smart ones as pills, the rest behind one that opens them all.
+    private void BuildTaskListsRow(List<TaskView> views)
+    {
+        TaskListsRow.Children.Clear();
+        int Open(TaskView view) => _dailyGoals.Count(g => !g.Done && view.Includes(g));
+        foreach (var view in views.Where(v => v.Target == null))
+        {
+            var label = Open(view) is var count and > 0 ? $"{view.Title}  {count}" : view.Title;
+            TaskListsRow.Children.Add(CalPill(label, view.Key == _taskViewKey, () => PickTaskView(view), $"{view.Title} tasks"));
+        }
+        if (views.All(v => v.Target == null)) return;
+
+        var picked = views.FirstOrDefault(v => v.Target != null && v.Key == _taskViewKey);
+        var lists = CalPill($"{picked?.Title ?? "Lists"}  ▾", picked != null, () => { }, "Lists");
+        lists.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft };
+            foreach (var group in views.Where(v => v.Target != null).GroupBy(v => v.Target!.Group))
+            {
+                if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+                foreach (var view in group)
+                {
+                    var name = GoogleMode && group.Key != EditingGroup ? $"{GroupLabel(group.Key)} · {view.Title}" : view.Title;
+                    var item = new MenuItem { Header = Open(view) is var count and > 0 ? $"{name}  ({count})" : name, ToggleType = MenuItemToggleType.CheckBox, IsChecked = view.Key == _taskViewKey };
+                    item.Click += (_, _) => PickTaskView(view);
+                    menu.Items.Add(item);
+                }
+            }
+            menu.Open(lists);
+        };
+        TaskListsRow.Children.Add(lists);
     }
 
     private Button BuildTaskListRow(TaskView view)
@@ -156,39 +231,20 @@ public partial class MainWindow
         var selected = view.Key == _taskViewKey;
         var count = _dailyGoals.Count(g => !g.Done && view.Includes(g));
 
-        var number = new TextBlock { Text = count > 0 ? count.ToString() : "", FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new LineIcon { Kind = IconFor(view.Key), Width = 14, Height = 14, Margin = new Thickness(0, 0, 10, 0), Foreground = Brush(selected ? "AccentBrush" : "MutedTextBrush") };
+        DockPanel.SetDock(icon, Dock.Left);
+        var number = new TextBlock { Text = count > 0 ? count.ToString() : "", FontSize = 11, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         number.Classes.Add("muted");
         DockPanel.SetDock(number, Dock.Right);
         var button = new Button
         {
-            Content = new DockPanel
-            {
-                Children =
-                {
-                    number,
-                    new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        Spacing = 10,
-                        Children =
-                        {
-                            new LineIcon { Kind = IconFor(view.Key), Width = 14, Height = 14, Foreground = Brush(selected ? "AccentBrush" : "MutedTextBrush") },
-                            new TextBlock { Text = view.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }
-                        }
-                    }
-                }
-            }
+            Content = new DockPanel { Children = { icon, number, new TextBlock { Text = view.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis } } }
         };
         button.Classes.Add("navrow");
         button.Classes.Set("on", selected);
         Avalonia.Automation.AutomationProperties.SetName(button, $"{view.Title} list");
         if (GoogleMode && view.Target is { } target) button.ContextMenu = ListMenu(target);
-        button.Click += (_, _) =>
-        {
-            _taskViewKey = view.Key;
-            RefreshTasksPage();
-            TasksInput.Focus();
-        };
+        button.Click += (_, _) => PickTaskView(view);
         return button;
     }
 
@@ -254,7 +310,7 @@ public partial class MainWindow
             goal.PropertyChanged -= DailyGoal_PropertyChanged;
             _dailyGoals.Remove(goal);
         }
-        if (_taskViewKey == "list:" + target.Key) _taskViewKey = "today";
+        if (_taskViewKey == "list:" + target.Key) _taskViewKey = "all";
         RefreshGoalScope();
         RefreshDailyProjectCombo();
         SaveDailyPlan();
@@ -273,6 +329,14 @@ public partial class MainWindow
         _settingsStore.Save(settings);
         UpdateCompletedSection();
         RefreshTasksPage();
+    }
+
+    // Clicking anywhere on the bar (the "+", the padding) puts the cursor in it.
+    private void TasksAddBar_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is Visual source && source.FindAncestorOfType<Button>(true) != null) return;
+        TasksInput.Focus();
+        e.Handled = true;
     }
 
     private void TasksInput_TextChanged(object? sender, TextChangedEventArgs e)
@@ -307,7 +371,7 @@ public partial class MainWindow
         var target = _taskView?.Target;
         foreach (var text in texts.Where(t => t.Length > 0))
         {
-            AddDailyGoal(new DailyGoal
+            var goal = new DailyGoal
             {
                 Text = text,
                 Group = target?.Group ?? EditingGroup,
@@ -316,7 +380,9 @@ public partial class MainWindow
                 Starred = _taskViewKey == "important",
                 Due = _pendingDue is DateTime d ? DueText.Key(d) : _taskViewKey == "planned" ? TodayKey : null,
                 DueTime = _pendingTime?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
-            });
+            };
+            if (_taskViewKey == "today" && !goal.IsPlannedAfter(TodayKey)) goal.MyDay = TodayKey;
+            AddDailyGoal(goal);
         }
         ClearPendingDue();
         UpdateDailyProgress();

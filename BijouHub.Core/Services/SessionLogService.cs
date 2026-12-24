@@ -28,9 +28,10 @@ public class SessionLogService
 
         try
         {
+            // Only into a folder that's there and has no history yet: one that's gone for a moment has its own.
             var records = ReadLegacySqlite(legacyDbPath);
-            if (records.Count > 0)
-                Save(records);
+            if (records.Count > 0 && SyncedFile.Read(_filePath)?.Length == 0 && !File.Exists(_filePath))
+                AtomicFile.WriteAllText(_filePath, JsonSerializer.Serialize(records, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch
         {
@@ -79,54 +80,53 @@ public class SessionLogService
     {
         lock (_gate)
         {
-            var info = new FileInfo(_filePath);
-            if (!info.Exists)
-            {
-                _cache = null;
-                return new List<SessionRecord>();
-            }
+            if (_cache != null && SyncedFile.IsWaiting(_filePath)) return _cache; // newer than the file
 
-            var key = (info.LastWriteTimeUtc, info.Length);
+            // No file now that there was one: its folder is gone for a moment, so what's known stays.
+            var info = new FileInfo(_filePath);
+            var key = info.Exists ? (info.LastWriteTimeUtc, info.Length) : _cacheKey;
             if (_cache != null && key == _cacheKey) return _cache;
 
-            var json = File.ReadAllText(_filePath);
+            var json = _cache == null ? SyncedFile.ReadOrThrow(_filePath) : SyncedFile.Read(_filePath);
+            if (json == null) return _cache!;
             try
             {
-                _cache = string.IsNullOrWhiteSpace(json)
-                    ? new List<SessionRecord>()
-                    : JsonSerializer.Deserialize<List<SessionRecord>>(json) ?? new List<SessionRecord>();
+                if (json.Length > 0) _cache = JsonSerializer.Deserialize<List<SessionRecord>>(json);
             }
             catch (JsonException)
             {
-                // A damaged history file mustn't stop the app opening: keep a copy beside it and start fresh.
-                try { File.Copy(_filePath, _filePath + $".damaged-{DateTime.Now:yyyyMMdd-HHmmss}", true); }
-                catch { /* the copy is a courtesy */ }
-                _cache = new List<SessionRecord>();
+                if (_cache == null) SyncedFile.KeepDamaged(_filePath);
             }
             _cacheKey = key;
-            return _cache;
+            return _cache ??= new List<SessionRecord>();
         }
     }
 
-    private void Save(List<SessionRecord> records)
+    private bool Save(List<SessionRecord> records)
     {
         var json = JsonSerializer.Serialize(records, new JsonSerializerOptions { WriteIndented = true });
         lock (_gate)
         {
-            AtomicFile.WriteAllText(_filePath, json);
-            var info = new FileInfo(_filePath);
             _cache = records;
+            if (!SyncedFile.Write(_filePath, json)) return false;
+            var info = new FileInfo(_filePath);
             _cacheKey = (info.LastWriteTimeUtc, info.Length);
+            return true;
         }
     }
 
-    public void InsertSession(SessionRecord record)
+    // False: it's in the history, but not in the file yet (that's tried again until it is), so whatever
+    // else remembers this session should go on doing so.
+    public bool InsertSession(SessionRecord record)
     {
         var all = LoadAll();
         record.Id = all.Count == 0 ? 1 : all.Max(r => r.Id) + 1;
         all.Add(record);
-        Save(all);
+        return Save(all);
     }
+
+    // One that was recovered may have been saved after all.
+    public bool HasSessionFrom(DateTime start) => LoadAll().Any(r => r.StartTime == start);
 
     // Sessions started without a project (e.g. from a Stream Deck key) get allocated later.
     // Null projectId clears the assignment.

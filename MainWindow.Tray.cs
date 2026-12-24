@@ -60,10 +60,8 @@ public partial class MainWindow
 
     private void UpdateKeepRunningButton()
     {
-        KeepRunningButton.ToolTip = _keepRunning
-            ? "Closing hides BijouHub in the hidden icons, so the Stream Deck keeps working. Click to turn off; right-click to quit."
-            : "Keep running in the background when closed (for the Stream Deck)";
-        SetToolActive(KeepRunningButton, _keepRunning);
+        KeepRunningItem.IsChecked = _keepRunning;
+        KeepRunningItem.ToolTip = "Closing the window hides BijouHub in the hidden icons, so the Stream Deck keeps working";
     }
 
     // The hover text shows the running session, so a glance at the tray tells you the time.
@@ -109,9 +107,15 @@ public partial class MainWindow
 
     private void Quit_Click(object sender, RoutedEventArgs e) => QuitApp();
 
-    private void QuitApp()
+    private async void QuitApp()
     {
         App.Quitting = true;
+        CloseUndo(final: true);
+        if (_googlePending > 0)
+        {
+            Hide(); // gone as far as the eye can see, while the last change to a task gets a moment to reach Google
+            for (var i = 0; i < 40 && _googlePending > 0; i++) await Task.Delay(100);
+        }
         Close();
     }
 }

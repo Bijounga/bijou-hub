@@ -58,17 +58,19 @@ public partial class MainWindow : Window
         InitDue();
         InitLogWatch();
         InitPaces();
-        ApplyQuickLaunchFold();
         InitHomeLayout();
+        InitCalendar();
         InitSessionTask();
         InitGoals();
         InitTasksPage();
         InitGoogleTasks();
+        InitHomeFolds();
         InitDeck();
         InitTray();
         MacPlatform.UpgradeLoginItem();
         RefreshToolStates();
         ShowHome();
+        ResourcesChanged += (_, _) => RedrawForTheme();
 
         Opened += async (_, _) =>
         {
@@ -90,6 +92,13 @@ public partial class MainWindow : Window
                 HideToTray();
                 return;
             }
+            // A change to a task that's still on its way to Google (a log out can't be held up for it).
+            if (!_quitting && _googlePending > 0 && e.CloseReason != WindowCloseReason.OSShutdown)
+            {
+                e.Cancel = true;
+                Dispatcher.UIThread.Post(QuitApp); // which comes back here once that change is sent
+                return;
+            }
             if (_tray != null) _tray.IsVisible = false;
 
             SaveProjectNotes();
@@ -102,6 +111,7 @@ public partial class MainWindow : Window
             _timerWidget?.Close();
             _blackout?.Close();
             if (IsSessionActive) FinalizeSessionSilently();
+            SyncedFile.Flush();
         };
     }
 
@@ -146,15 +156,23 @@ public partial class MainWindow : Window
         UpdateNotesPanel();
     }
 
-    private void Logo_PointerPressed(object? sender, PointerPressedEventArgs e)
+    private void Logo_PointerPressed(object? sender, PointerPressedEventArgs e) => ShowHome();
+
+    private bool _clearingSelection;
+
+    // Nothing picked in the sidebar, for a page of its own (Home, Tasks, Calendar). Quietly: the lists
+    // would answer by going Home.
+    private void ClearSidebarSelection()
     {
+        _clearingSelection = true;
         ModesList.SelectedItem = null;
         ProjectsList.SelectedItem = null;
-        ShowHome();
+        _clearingSelection = false;
     }
 
     private void ModesList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        if (_clearingSelection) return;
         if (ModesList.SelectedItem is not WorkMode mode)
         {
             if (ProjectsList.SelectedItem == null && !IsSessionActive) ShowHome();
@@ -167,7 +185,7 @@ public partial class MainWindow : Window
 
     private void ProjectsList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_rebuildingProjectRows) return;
+        if (_rebuildingProjectRows || _clearingSelection) return;
 
         // A channel header isn't a project: keep showing what was open.
         if (ProjectsList.SelectedItem is ChannelHeader)
@@ -254,22 +272,21 @@ public partial class MainWindow : Window
         Opened += hide;
     }
 
+    // Avalonia ticks and unticks an item on its own when it's clicked, so what's true is set each time the menu opens.
+    private void SettingsMenu_Opening(object? sender, EventArgs e) => RefreshToolStates();
+
     private void RefreshToolStates()
     {
-        KeepRunningButton.Classes.Set("on", _keepRunning);
-        ToolTip.SetTip(KeepRunningButton, _keepRunning
-            ? "Closing hides BijouHub in the menu bar, so the Stream Deck keeps working. Click to turn off; right-click to quit."
-            : "Keep running in the background when closed (for the Stream Deck)");
+        KeepRunningItem.IsChecked = _keepRunning;
+        ToolTip.SetTip(KeepRunningItem, "Closing the window hides BijouHub in the menu bar, so the Stream Deck keeps working");
 
-        var synced = !string.IsNullOrEmpty(_settingsStore.Load().DataFolderPath);
-        SyncFolderButton.Classes.Set("on", synced);
-        ToolTip.SetTip(SyncFolderButton, synced
-            ? $"Syncing projects and history via {_settingsStore.Load().DataFolderPath} — click to change"
-            : "Sync folder: keep projects and history in a folder you sync across devices");
+        var folder = _settingsStore.Load().DataFolderPath;
+        SyncFolderItem.IsChecked = !string.IsNullOrEmpty(folder);
+        ToolTip.SetTip(SyncFolderItem, !string.IsNullOrEmpty(folder)
+            ? $"Syncing through {folder}. Click to change it."
+            : "Keep projects, tasks and history in a folder you sync across devices");
 
-        var login = MacPlatform.StartsAtLogin;
-        LoginItemButton.Classes.Set("on", login);
-        ToolTip.SetTip(LoginItemButton, login ? "Opens at login — click to turn off" : "Open at login");
+        LoginItem.IsChecked = MacPlatform.StartsAtLogin;
     }
 
     private async void SessionLog_Click(object? sender, RoutedEventArgs e)
@@ -296,7 +313,7 @@ public partial class MainWindow : Window
         if (!hasData)
         {
             // First time pointing here: bring the existing data along so nothing's lost.
-            foreach (var file in new[] { "projects.json", "channels.json", "events.json", "sessions.json", "daily.json" })
+            foreach (var file in DataPaths.SyncedFiles)
             {
                 var source = Path.Combine(DataPaths.SyncDir, file);
                 var target = Path.Combine(chosen, file);
@@ -314,6 +331,10 @@ public partial class MainWindow : Window
         _channelStore = new ChannelStore();
         _logService = new SessionLogService();
         _dailyStore = new DailyPlanStore();
+        _eventStore = new EventStore();
+        _events = _eventStore.Load();
+        _paceStore = new PaceStore();
+        _paces = _paceStore.Load();
         _today = null;
         _projects = new ObservableCollection<Project>(_projectStore.Load());
         ReloadChannels();
@@ -333,8 +354,27 @@ public partial class MainWindow : Window
     private async void Theme_Click(object? sender, RoutedEventArgs e)
     {
         await new ThemeWindow(_settingsStore).ShowDialog(this);
-        _boardBuiltAt = DateTime.MinValue; // card colors come from the theme
-        if (HomePanel.IsVisible) ShowBoard();
+    }
+
+    private bool _redrawQueued;
+
+    // Whatever is drawn from code took its colors from the theme that was on, so it's drawn again for the new one.
+    private void RedrawForTheme()
+    {
+        if (_redrawQueued) return;
+        _redrawQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _redrawQueued = false;
+            SetSyncState(_syncShown.State, _syncShown.Detail);
+            UpdateTodayCard();
+            BuildWeekBars(_logService.GetLastNDaysTotals(7));
+            RefreshPastNotes();
+            ShowBoard();
+            UpdateDailyProgress();
+            RefreshCalendarPage();
+            RefreshTasksPopout();
+        }, DispatcherPriority.Background);
     }
 
     private async void StreamDeck_Click(object? sender, RoutedEventArgs e) =>

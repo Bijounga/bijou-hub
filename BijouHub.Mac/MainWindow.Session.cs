@@ -162,7 +162,11 @@ public partial class MainWindow
         _popout?.Update(SessionTitleText.Text ?? "", TimerDisplay, SessionStatusText.Text ?? "");
         UpdateBlackout();
         UpdateTimerWidget();
-        if (HomePanel.IsVisible) UpdateTodayCard();
+        if (HomePanel.IsVisible)
+        {
+            UpdateTodayCard();
+            UpdateNextUpClock();
+        }
         UpdateTrayToolTip();
 
         if (_targetMinutes is int target && !_timeUpShown && _activeSeconds >= target * 60) ShowTimeUp(target);
@@ -287,6 +291,7 @@ public partial class MainWindow
         StartPomodoro(null);
         UpdateTimerWidget();
         UpdateBlackout();
+        UpdateDailyProgress();
         MacDoNotDisturb.Restore();
         EndKeyLight();
         BroadcastDeckState();
@@ -303,9 +308,9 @@ public partial class MainWindow
             }
         }
 
-        _logService.InsertSession(record);
+        var saved = _logService.InsertSession(record);
         InvalidateTodayLogged();
-        ClearCheckpoint();
+        if (saved) ClearCheckpoint(); // until then it's what would bring the session back
 
         // Notes jotted on the focus screen are waiting in today's notes: land where they are.
         if (_sessionNotes.Count > 0)
@@ -409,7 +414,7 @@ public partial class MainWindow
         EndKeyLight(wait: true);
         if (_activeSeconds > 0)
         {
-            _logService.InsertSession(new SessionRecord
+            var saved = _logService.InsertSession(new SessionRecord
             {
                 ModeName = _activeMode?.Name ?? "",
                 IsStudy = _activeMode?.IsStudy == true,
@@ -425,6 +430,7 @@ public partial class MainWindow
                 TaskName = _activeTask?.Text,
                 TaskKey = _activeTask?.StableKey
             });
+            if (!saved) return; // the checkpoint brings it back next time
         }
         ClearCheckpoint();
     }
@@ -432,12 +438,13 @@ public partial class MainWindow
     private void RecoverInterruptedSession()
     {
         if (!File.Exists(CheckpointPath)) return;
+        var saved = true;
         try
         {
             var checkpoint = JsonSerializer.Deserialize<SessionCheckpoint>(File.ReadAllText(CheckpointPath));
-            if (checkpoint is { ActiveSeconds: > 0 })
+            if (checkpoint is { ActiveSeconds: > 0 } && !_logService.HasSessionFrom(checkpoint.StartTime))
             {
-                _logService.InsertSession(new SessionRecord
+                saved = _logService.InsertSession(new SessionRecord
                 {
                     ModeName = checkpoint.ModeName,
                     IsStudy = checkpoint.IsStudy,
@@ -459,13 +466,11 @@ public partial class MainWindow
                                    (checkpoint.ProjectName != null ? $" on \"{checkpoint.ProjectName}\"." : ".");
             }
         }
-        catch
+        catch (Exception e)
         {
-            // Corrupt checkpoint — nothing usable to recover.
+            // Corrupt checkpoint — nothing usable to recover. (A history that can't be read yet is another matter.)
+            saved = e is not (IOException or UnauthorizedAccessException);
         }
-        finally
-        {
-            ClearCheckpoint();
-        }
+        if (saved) ClearCheckpoint();
     }
 }

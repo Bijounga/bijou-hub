@@ -11,9 +11,11 @@ public static class SoundFx
     public const string Start = "start", Focus = "focus", Break = "break", End = "end", Complete = "complete", Reminder = "reminder";
 
     private static readonly Dictionary<string, SoundPlayer> Players = new();
+    private static readonly bool Silent = Environment.GetEnvironmentVariable("BIJOUHUB_SILENT") == "1"; // test copies
 
     public static void Play(string name)
     {
+        if (Silent) return;
         try
         {
             if (!Players.TryGetValue(name, out var player))

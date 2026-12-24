@@ -17,16 +17,20 @@ using Path = System.IO.Path;
 
 namespace BijouHub.Mac;
 
-// Home: the date, today's goals (MainWindow.Goals.cs), time worked, the project board (formerly
-// BijouBoard) and quick-launch apps.
+// Home: the date and the time worked, what to do next (MainWindow.NextUp.cs), My Day
+// (MainWindow.Goals.cs, MainWindow.MyDay.cs), and folded away below: the project board (formerly
+// BijouBoard), notes, the week and quick-launch apps.
 public partial class MainWindow
 {
     private void ShowHome()
     {
+        ClearSidebarSelection();
         ShowOnly(HomePanel);
+        _suggestOpen = null;
+        _suggestEvery = false;
         _detailProject = null;
         RefreshPastNotes();
-        HomeDateText.Text = DateTime.Today.ToString("dddd, MMMM d");
+        FitHomeDate();
         HomeGreetingText.Text = Greetings.Random();
 
         // Fresh from the log (another computer may have added time), then kept live by the tick.
@@ -35,7 +39,9 @@ public partial class MainWindow
         UpdateTodayCard();
         BuildWeekBars(_logService.GetLastNDaysTotals(7));
 
+        RefreshEvents();
         LoadDailyPlan();
+        UpdateDailyProgress();
         RefreshDailyProjectCombo();
         _ = RefreshBoardAsync();
         _ = RefreshGoogleGoalsAsync();
@@ -84,6 +90,7 @@ public partial class MainWindow
             HomeWeekBars.Children.Add(column);
         }
         HomeWeekText.Text = $"Last 7 days: {FormatSpan(days.Values.Sum())}";
+        FoldWeek.Tag = $"{FormatSpan(days.Values.Sum())} worked";
     }
 
     // ---------- Project board ----------
@@ -110,14 +117,17 @@ public partial class MainWindow
     private void ShowBoard()
     {
         if (_board == null) return;
-        BuildChannelPills();
-        // Just the chosen channel's projects, with the counts below worked out for them.
+        // Just the chosen channel's projects, summed up on the section's own line.
         var board = _board.Filtered(card => InBoardFilter(card.Project));
+        FoldProjects.Tag = string.Join("  ·  ", new[]
+        {
+            board.Active > 0 ? $"{board.Active} active" : null,
+            board.BehindPace > 0 ? $"{board.BehindPace} behind pace" : null,
+            board.ReadyToPublish > 0 ? $"{board.ReadyToPublish} ready to publish" : null
+        }.OfType<string>());
+        if (!FoldProjects.IsExpanded) return; // the cards are built when they're looked at
 
-        BoardSummary.Children.Clear();
-        BoardSummary.Children.Add(SummaryPill(board.ReadyToPublish, "ready to publish", "SuccessBrush"));
-        BoardSummary.Children.Add(SummaryPill(board.BehindPace, "behind pace", "DangerBrush"));
-        BoardSummary.Children.Add(SummaryPill(board.Active, board.Active == 1 ? "active project" : "active projects", "AccentBrush"));
+        BuildChannelPills();
         BoardCards.ItemsSource = board.Cards.OrderByDescending(c => c.Project.IsMain).Select(BuildCard).ToList(); // each channel's main project first
         BoardEmptyText.Text = _board.Cards.Count > 0 ? "No projects in this channel yet." : "No projects yet — add one with the + next to Projects.";
         BoardEmptyText.IsVisible = board.Cards.Count == 0;
@@ -130,27 +140,6 @@ public partial class MainWindow
         "critical" => "DangerBrush",
         "accent" => "AccentBrush",
         _ => "MutedTextBrush"
-    };
-
-    private Border SummaryPill(int count, string label, string tone) => new()
-    {
-        CornerRadius = new CornerRadius(14),
-        BorderThickness = new Thickness(1),
-        BorderBrush = Brush("BorderBrush"),
-        Background = Brush("CardBrush"),
-        Padding = new Thickness(12, 5, 14, 5),
-        Margin = new Thickness(0, 0, 8, 8),
-        Child = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 7,
-            Children =
-            {
-                new Ellipse { Width = 7, Height = 7, Fill = Brush(tone), VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = count.ToString(), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = label, FontSize = 12, Foreground = Brush("MutedTextBrush"), VerticalAlignment = VerticalAlignment.Center }
-            }
-        }
     };
 
     private Border BuildCard(ProjectBoardService.Card card)
@@ -301,8 +290,10 @@ public partial class MainWindow
 
     private void RefreshQuickLaunch()
     {
-        QuickLaunchPanel.Children.Clear();
         var apps = LoadQuickApps();
+        FoldQuickLaunch.Tag = apps.Count == 1 ? "1 app" : $"{apps.Count} apps";
+        QuickLaunchPanel.Children.Clear();
+        if (!FoldQuickLaunch.IsExpanded) return;
         foreach (var app in apps) QuickLaunchPanel.Children.Add(QuickTile(app, apps));
         QuickLaunchPanel.Children.Add(AddQuickTile());
     }

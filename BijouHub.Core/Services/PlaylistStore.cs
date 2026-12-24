@@ -11,16 +11,16 @@ public class PlaylistStore
 
     public List<Playlist> Load()
     {
-        if (!File.Exists(_filePath)) return new List<Playlist>();
+        var json = SyncedFile.ReadOrThrow(_filePath);
         try
         {
-            var json = File.ReadAllText(_filePath);
             return string.IsNullOrWhiteSpace(json)
                 ? new List<Playlist>()
                 : JsonSerializer.Deserialize<List<Playlist>>(json) ?? new List<Playlist>();
         }
         catch (JsonException)
         {
+            SyncedFile.KeepDamaged(_filePath);
             return new List<Playlist>();
         }
     }
@@ -28,6 +28,6 @@ public class PlaylistStore
     public void Save(List<Playlist> playlists)
     {
         var json = JsonSerializer.Serialize(playlists, new JsonSerializerOptions { WriteIndented = true });
-        AtomicFile.WriteAllText(_filePath, json);
+        SyncedFile.Write(_filePath, json);
     }
 }

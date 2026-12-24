@@ -22,8 +22,8 @@
             </DockPanel>
             <TextBlock x:Name="TaskText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,12"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Snooze 10 min" Padding="10,5" Margin="0,0,8,0" Click="Snooze_Click"/>
-                <Button Content="Done" Padding="14,5" Style="{DynamicResource AccentButton}" Click="Done_Click"/>
+                <Button x:Name="SnoozeButton" Padding="10,5" Margin="0,0,8,0" Click="Snooze_Click"/>
+                <Button x:Name="DoneButton" Padding="14,5" Style="{DynamicResource AccentButton}" Click="Done_Click"/>
             </StackPanel>
         </StackPanel>
     </Border>

@@ -63,7 +63,7 @@ public class ChannelStore
     }
 
     public void Save(List<Channel> channels) =>
-        AtomicFile.WriteAllText(_filePath, JsonSerializer.Serialize(channels, new JsonSerializerOptions { WriteIndented = true }));
+        SyncedFile.Write(_filePath, JsonSerializer.Serialize(channels, new JsonSerializerOptions { WriteIndented = true }));
 }
 
 public static class ChannelRows

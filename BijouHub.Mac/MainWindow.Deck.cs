@@ -56,14 +56,15 @@ public partial class MainWindow
 
     private JsonObject DeckGoals()
     {
-        var today = _dailyGoals.Where(g => !g.IsPlannedAfter(TodayKey)).ToList();
-        var open = today.Where(g => !g.Done).OrderBy(g => g.Starred ? 0 : 1).Take(30).ToList();
+        // My Day's, like Home shows, or every one that isn't dated later while nothing's been picked for today.
+        var picked = _dailyGoals.Any(OnMyDay);
+        var open = _dailyGoals.Where(g => !g.Done && (picked ? OnMyDay(g) : !g.IsPlannedAfter(TodayKey))).OrderBy(g => g.Starred ? 0 : 1).ToList();
         return new JsonObject
         {
             ["type"] = "goals",
-            ["open"] = today.Count(g => !g.Done),
-            ["done"] = today.Count(g => g.Done),
-            ["items"] = new JsonArray(open.Select(g => (JsonNode)new JsonObject
+            ["open"] = open.Count,
+            ["done"] = _dailyGoals.Count(g => g.Done),
+            ["items"] = new JsonArray(open.Take(30).Select(g => (JsonNode)new JsonObject
             {
                 ["id"] = g.Id,
                 ["text"] = g.Text,

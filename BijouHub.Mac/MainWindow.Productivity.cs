@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using BijouHub.Mac.Views;
 using BijouHub.Models;
 using BijouHub.Services;
@@ -13,7 +14,7 @@ public partial class MainWindow
 {
     // ---------- Plan tomorrow ----------
 
-    // The goal list shows today (plus anything past due; later days hidden), tomorrow's plan, or
+    // The goal list shows My Day (what's picked for today, and what got finished), tomorrow's plan, or
     // everything dated after tomorrow.
     private enum DayView { Today, Tomorrow, Upcoming }
 
@@ -26,7 +27,7 @@ public partial class MainWindow
     {
         DayView.Tomorrow => goal.Due == TomorrowKey,
         DayView.Upcoming => goal.IsPlannedAfter(TomorrowKey),
-        _ => !goal.IsPlannedAfter(TodayKey)
+        _ => goal.Done || OnMyDay(goal)
     };
 
     // A goal added while looking at Tomorrow or Upcoming lands on that day.
@@ -45,7 +46,6 @@ public partial class MainWindow
     {
         _dayView = view;
         RefreshGoalScope();
-        RefreshCarryOver();
         UpdateDailyProgress();
         DailyGoalInput.Focus();
     }
@@ -54,7 +54,7 @@ public partial class MainWindow
     {
         foreach (var (tab, view) in new[] { (DayTodayText, DayView.Today), (DayTomorrowText, DayView.Tomorrow), (DayUpcomingText, DayView.Upcoming) })
         {
-            tab.Foreground = Brush(view == _dayView ? "MutedTextBrush" : "FaintTextBrush");
+            tab.Foreground = Brush(view == _dayView ? "TextBrush" : "MutedTextBrush");
             tab.FontWeight = view == _dayView ? FontWeight.SemiBold : FontWeight.Normal;
         }
 
@@ -69,27 +69,16 @@ public partial class MainWindow
         {
             DayView.Tomorrow => "Plan a task for tomorrow",
             DayView.Upcoming => "Add a task for later",
-            _ => "Add a task"
+            _ => "Add a task to My Day"
         };
-        DailyNotesLabel.IsVisible = DailyNotesBox.IsVisible = _dayView == DayView.Today;
     }
 
     private void MoveGoalToDay(DailyGoal goal, bool tomorrow)
     {
+        SetMyDay(goal, !tomorrow);
         goal.Due = tomorrow ? TomorrowKey : null; // saves and syncs the due date
         SyncVisibleGoals();
         UpdateDailyProgress();
-    }
-
-    // A new day starts with what an earlier day planned for it.
-    private void TakePlannedGoals()
-    {
-        foreach (var planned in _dailyStore.TakePlannedFor(DateTime.Today))
-        {
-            if (_dailyGoals.Any(g => g.Id == planned.Id)) continue;
-            planned.PropertyChanged += DailyGoal_PropertyChanged;
-            _dailyGoals.Add(planned);
-        }
     }
 
     // ---------- Daily target ----------
@@ -109,6 +98,7 @@ public partial class MainWindow
 
         if (_dailyTargetMinutes is not int target)
         {
+            _ringShown = -1;
             DailyTargetArc.Data = null;
             DailyTargetLabel.Text = "+";
             HomeTargetText.Text = "worked today";
@@ -118,11 +108,39 @@ public partial class MainWindow
 
         var fraction = Math.Min(1, seconds / (target * 60.0));
         var done = fraction >= 1;
-        DailyTargetArc.Data = RingArc(fraction);
+        SweepRing(fraction);
         DailyTargetArc.Stroke = Brush(done ? "SuccessBrush" : "AccentBrush");
         DailyTargetLabel.Text = done ? "✓" : $"{(int)(fraction * 100)}%";
         HomeTargetText.Text = done ? $"{DurationText.Format(target)} target hit" : $"of {DurationText.Format(target)} today";
         ToolTip.SetTip(DailyTargetButton, "Change the daily target");
+    }
+
+    // The ring sweeps up to today's time when Home opens; after that it creeps along with the clock.
+    private double _ringShown = -1;
+    private DispatcherTimer? _ringSweep;
+
+    private void SweepRing(double fraction)
+    {
+        if (_ringSweep?.IsEnabled == true) return; // on its way there already
+        if (_ringShown >= 0 && Math.Abs(fraction - _ringShown) < 0.02)
+        {
+            if (Math.Abs(fraction - _ringShown) < 0.0005 && DailyTargetArc.Data != null) return;
+            _ringShown = fraction;
+            DailyTargetArc.Data = RingArc(fraction);
+            return;
+        }
+
+        var from = Math.Max(0, _ringShown);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _ringSweep = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+        _ringSweep.Tick += (_, _) =>
+        {
+            var t = Math.Min(1, clock.ElapsedMilliseconds / 700.0);
+            _ringShown = from + (fraction - from) * (1 - Math.Pow(1 - t, 3));
+            DailyTargetArc.Data = RingArc(_ringShown);
+            if (t >= 1) _ringSweep!.Stop();
+        };
+        _ringSweep.Start();
     }
 
     private static Geometry? RingArc(double fraction)

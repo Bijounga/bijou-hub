@@ -42,6 +42,7 @@ public partial class MainWindow
         _dueTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _dueTimer.Tick += (_, _) => CheckReminders();
         _dueTimer.Start();
+        PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && IsLoaded && IsVisible) MinutePassed(); }; // back from the menu bar, maybe days later
     }
 
     private bool DuePickerOpenForBar => _dueFlyout?.IsOpen == true && _dueTarget == null;
@@ -64,6 +65,7 @@ public partial class MainWindow
         }
 
         goal.DueTime = time?.ToString("HH:mm", CultureInfo.InvariantCulture); // kept locally
+        if (date is DateTime later && later.Date > DateTime.Today && OnMyDay(goal)) SetMyDay(goal, false); // put off, so not for today
         goal.Due = date is DateTime d ? DueText.Key(d) : null; // saved and synced
         SyncVisibleGoals();
         RefreshDueChips();
@@ -75,12 +77,6 @@ public partial class MainWindow
     private void GoalDue_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: DailyGoal goal } control) OpenDuePicker(control, goal);
-    }
-
-    private void GoalDueChip_PointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (sender is Control { DataContext: DailyGoal goal } control) OpenDuePicker(control, goal);
-        e.Handled = true;
     }
 
     private void UpdateAddGoalDue(bool barActive)
@@ -137,8 +133,35 @@ public partial class MainWindow
         var now = DateTime.Now;
         foreach (var goal in _dailyGoals.Where(g => !g.Done && g.DueAt is DateTime at && at > _lastReminderCheck && at <= now).ToList())
             ShowReminder(goal);
-        if (now.Minute != _lastReminderCheck.Minute) RefreshDueChips();
+        CheckBlocks(_lastReminderCheck, now);
+        var minutePassed = now.Minute != _lastReminderCheck.Minute;
         _lastReminderCheck = now;
+        if (minutePassed && IsVisible) MinutePassed();
+    }
+
+    // What moves with the clock, only for the page that's open.
+    private void MinutePassed()
+    {
+        if (_today?.Date != TodayKey && !DailyNotesBox.IsFocused && !_dailyGoals.Any(g => g.IsEditing)) NewDay();
+        RefreshDueChips();
+        RefreshNextUp();
+        RefreshPlan();
+        if (CalendarPanel.IsVisible && _gesture is { Active: false } && _calMode is CalendarMode.Day or CalendarMode.Week) RenderSurface(); // the "now" line
+    }
+
+    // Left open past midnight, or in the menu bar overnight, BijouHub turns to the new day by itself (once
+    // nothing's being written): My Day starts empty, the date and the time worked start over.
+    private void NewDay()
+    {
+        var before = _today?.Date;
+        LoadDailyPlan();
+        FitHomeDate();
+        UpdateTodayCard();
+        BuildWeekBars(_logService.GetLastNDaysTotals(7));
+        if (!CalendarPanel.IsVisible || _editEvent != null || _gesture?.Active == true) return;
+        _gridScroll = -1; // the hours around now
+        if (DailyPlanStore.Key(_calDay) == before) _calDay = DateTime.Today; // it was showing today, so it still does
+        RefreshCalendarPage();
     }
 
     private void ShowReminder(DailyGoal goal)
@@ -154,6 +177,11 @@ public partial class MainWindow
             goal.Due = DueText.Key(snoozed.Date);
             RefreshDueChips();
         };
+        ShowCard(card);
+    }
+
+    private void ShowCard(ReminderWindow card)
+    {
         card.Closed += (_, _) =>
         {
             _reminders.Remove(card);

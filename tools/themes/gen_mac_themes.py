@@ -77,6 +77,16 @@ def luminance(hex_color):
     return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 
 
+def contrast(fg, bg):
+    """How far a colour stands out on another (1 to 21), with a see-through one laid over it first."""
+    full = lambda h: h.lstrip("#") if len(h) == 9 else "FF" + h.lstrip("#")
+    f, b = full(fg), full(bg)
+    a = int(f[:2], 16) / 255
+    mix = "#" + "".join(f"{round(int(f[i:i + 2], 16) * a + int(b[i:i + 2], 16) * (1 - a)):02X}" for i in (2, 4, 6))
+    hi, lo = sorted((luminance(mix), luminance(bg)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
 def brush_xml(el, key):
     """Re-emits a WPF SolidColorBrush / LinearGradientBrush as Avalonia XAML."""
     tag = el.tag.replace(P, "")
@@ -171,6 +181,9 @@ def convert(path):
                 return
         raise KeyError(src_key)
 
+    # An empty checkbox has to be findable: the quietest of these that stands out on a card.
+    check_edge = next((k for k in ("Border", "FaintText", "MutedText") if contrast(color(k), color("Card")) >= 2.9), "MutedText")
+
     fluent = {
         "ButtonBackground": "ButtonBrush", "ButtonBackgroundPointerOver": "ButtonBrush", "ButtonBackgroundPressed": "ButtonBrush",
         "ButtonBackgroundDisabled": "ButtonBrush", "ButtonForeground": "ButtonInkBrush", "ButtonForegroundPointerOver": "ButtonInkBrush",
@@ -194,8 +207,9 @@ def convert(path):
         "ListBoxItemBackgroundSelectedPointerOver": "CardHoverBrush", "ListBoxItemBackgroundPressed": "CardHoverBrush",
         "ListBoxItemForeground": "TextBrush", "ListBoxItemForegroundSelected": "TextBrush", "ListBoxItemForegroundPointerOver": "TextBrush",
         "CheckBoxForegroundUnchecked": "TextBrush", "CheckBoxForegroundChecked": "TextBrush", "CheckBoxForegroundUncheckedPointerOver": "TextBrush",
-        "CheckBoxForegroundCheckedPointerOver": "TextBrush", "CheckBoxCheckBackgroundStrokeUnchecked": "BorderBrush",
+        "CheckBoxForegroundCheckedPointerOver": "TextBrush", "CheckBoxCheckBackgroundStrokeUnchecked": check_edge + "Brush",
         "CheckBoxCheckBackgroundStrokeUncheckedPointerOver": "AccentBrush",
+        "ScrollBarPanningThumbBackground": "FaintTextBrush", "ScrollBarThumbFillPointerOver": "MutedTextBrush", "ScrollBarThumbFillPressed": "MutedTextBrush",
     }
     for key, src in fluent.items():
         alias(key, src)

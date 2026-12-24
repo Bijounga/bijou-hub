@@ -10,30 +10,33 @@ public class EventStore
 {
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
     private readonly string _filePath = Path.Combine(DataPaths.SyncDir, "events.json");
+    private List<CalendarEvent>? _known; // as last read, with whatever has been changed in it since
+    private DateTime _seen;
 
+    // The file was written since it was last read or saved here: another computer's change has come in.
+    public bool HasNews => !SyncedFile.IsWaiting(_filePath) && File.Exists(_filePath) && File.GetLastWriteTimeUtc(_filePath) != _seen;
+
+    // What was known stays when the file can't be read right now, and HasNews keeps saying so until it can.
     public List<CalendarEvent> Load()
     {
+        var written = File.GetLastWriteTimeUtc(_filePath);
+        var json = _known == null ? SyncedFile.ReadOrThrow(_filePath) : SyncedFile.Read(_filePath);
+        if (json == null) return _known!;
         try
         {
-            if (!File.Exists(_filePath)) return new List<CalendarEvent>();
-            return JsonSerializer.Deserialize<List<CalendarEvent>>(File.ReadAllText(_filePath)) ?? new List<CalendarEvent>();
+            if (json.Length > 0) _known = JsonSerializer.Deserialize<List<CalendarEvent>>(json);
         }
         catch (JsonException)
         {
-            // A damaged file mustn't stop the app opening: keep a copy beside it and start fresh.
-            try { File.Copy(_filePath, _filePath + $".damaged-{DateTime.Now:yyyyMMdd-HHmmss}", true); }
-            catch { /* the copy is a courtesy */ }
-            return new List<CalendarEvent>();
+            if (_known == null) SyncedFile.KeepDamaged(_filePath);
         }
-        catch (IOException)
-        {
-            return new List<CalendarEvent>();
-        }
+        _seen = written;
+        return _known ??= new List<CalendarEvent>();
     }
 
     public void Save(IEnumerable<CalendarEvent> events)
     {
         var ordered = events.OrderBy(e => e.Start).ToList();
-        AtomicFile.WriteAllText(_filePath, JsonSerializer.Serialize(ordered, WriteOptions));
+        if (SyncedFile.Write(_filePath, JsonSerializer.Serialize(ordered, WriteOptions))) _seen = File.GetLastWriteTimeUtc(_filePath);
     }
 }
