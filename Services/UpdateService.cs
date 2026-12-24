@@ -67,23 +67,45 @@ public static class UpdateService
     // Downloads the new exe, then hands off to a spawned script that waits for this process
     // to exit before swapping the file in place, since Windows won't let a running exe
     // overwrite itself. `progress` hears how much has arrived, in percent.
+    //
+    // It's put beside the old one, so the swap is only a rename: all or nothing. And it's tried for
+    // half a minute, because something like a virus scanner can have either file open for a moment.
     public static async Task DownloadAndApplyAsync(string downloadUrl, IProgress<int>? progress = null)
     {
         var exePath = Environment.ProcessPath ?? throw new InvalidOperationException("Unknown process path");
-        var newExePath = Path.Combine(Path.GetTempPath(), "BijouHub_update.exe");
-        await Task.Run(() => DownloadAsync(downloadUrl, newExePath, progress));
+        var newExePath = exePath + ".new";
+        try
+        {
+            await Task.Run(() => DownloadAsync(downloadUrl, newExePath, progress));
+        }
+        catch
+        {
+            try { File.Delete(newExePath); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* the next download replaces it */ }
+            throw;
+        }
 
         var scriptPath = Path.Combine(Path.GetTempPath(), "bijouhub_apply_update.bat");
         var pid = Environment.ProcessId;
+        var windows = Environment.SystemDirectory; // other tools have a "find" and a "timeout" too
         var script = $"""
             @echo off
+            set tries=0
             :wait
-            tasklist /fi "PID eq {pid}" | find "{pid}" >nul
+            "{windows}\tasklist.exe" /fi "PID eq {pid}" | "{windows}\find.exe" "{pid}" >nul
             if not errorlevel 1 (
-                timeout /t 1 /nobreak >nul
+                "{windows}\timeout.exe" /t 1 /nobreak >nul
                 goto wait
             )
-            move /y "{newExePath}" "{exePath}" >nul
+            :swap
+            move /y "{newExePath}" "{exePath}" >nul 2>nul
+            if not errorlevel 1 goto start
+            set /a tries+=1
+            if %tries% lss 30 (
+                "{windows}\timeout.exe" /t 1 /nobreak >nul
+                goto swap
+            )
+            :start
             start "" "{exePath}"
             del "%~f0"
             """;
