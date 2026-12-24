@@ -90,6 +90,17 @@ public partial class MainWindow
         if (_eventStore.HasNews) _events = _eventStore.Load();
     }
 
+    // The same while nothing is being changed here: whatever shows the calendar is redrawn.
+    private void TakeCalendarNews()
+    {
+        if (!_eventStore.HasNews || _gesture?.Active == true) return;
+        RefreshEvents();
+        if (CalendarPanel.IsVisible && _editEvent == null) RefreshCalendarPage();
+        RefreshNextUp();
+        RefreshPlan();
+        RefreshTasksPopout();
+    }
+
     private void NavCalendar_Click(object? sender, RoutedEventArgs e) => ShowCalendar();
 
     private void ShowCalendar(DateTime? day = null, CalendarMode? mode = null)
@@ -868,6 +879,7 @@ public partial class MainWindow
             case GestureKind.Move:
             case GestureKind.Resize:
             {
+                RefreshEvents(); // another computer may have added to it since
                 if (_events.FirstOrDefault(ev => ev.Id == result.Id) is not { } ev) break;
                 var day = _gridDays[result.Day];
                 ev.Start = day.AddMinutes(result.StartMinute);
@@ -1134,10 +1146,12 @@ public partial class MainWindow
 
     private void RemoveEvent(CalendarEvent ev)
     {
+        RefreshEvents();
         _events.RemoveAll(x => x.Id == ev.Id);
         SaveEvents();
         ShowUndo($"Deleted “{(ev.Title.Length == 0 ? "(No title)" : ev.Title)}”", () =>
         {
+            RefreshEvents();
             _events.Add(ev);
             SaveEvents();
         });

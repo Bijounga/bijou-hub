@@ -217,7 +217,7 @@ public partial class MainWindow
 
     private void CheckBlocks(DateTime since, DateTime now)
     {
-        RefreshEvents();
+        TakeCalendarNews();
         var due = DayPlanner.Starting(_events, since, now)
             .Concat(_events.Where(e => _snoozedBlocks.TryGetValue(e.Id, out var at) && at <= now)).Distinct().ToList();
         foreach (var block in due)

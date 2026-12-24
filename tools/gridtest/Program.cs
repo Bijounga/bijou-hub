@@ -268,6 +268,8 @@ File.Delete(Path.Combine(cloud, "sessions.json"));
 Check(new SessionLogService().GetAll().Single().ModeName == "legacy", "and is brought in where there is none");
 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 
+TwoComputers.Run(cloud, Check);
+
 try { Directory.Delete(scratch, true); } catch (IOException) { }
 
 Console.WriteLine(fails == 0 ? "ALL CHECKS PASSED" : $"{fails} FAILED");

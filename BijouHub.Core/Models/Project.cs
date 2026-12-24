@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace BijouHub.Models;
 
@@ -19,9 +21,9 @@ public class Project
     public bool IsMain { get; set; }
 
     // UI-only: the channel's name and color, stamped on by ChannelRows.Apply.
-    [System.Text.Json.Serialization.JsonIgnore] public string? ChannelName { get; set; }
-    [System.Text.Json.Serialization.JsonIgnore] public string? ChannelColor { get; set; }
-    [System.Text.Json.Serialization.JsonIgnore] public bool HasChannel => ChannelColor != null;
+    [JsonIgnore] public string? ChannelName { get; set; }
+    [JsonIgnore] public string? ChannelColor { get; set; }
+    [JsonIgnore] public bool HasChannel => ChannelColor != null;
     public ObservableCollection<Goal> Goals { get; set; } = new();
     public List<ProjectNote> Notes { get; set; } = new();
     public int? DefaultTargetMinutes { get; set; }
@@ -35,6 +37,12 @@ public class Project
     // across platforms. Windows keeps its own rich FreeformNotesXaml for in-app formatting;
     // Mac has no rich text editor, so it reads/writes this field directly.
     public string? NotesPlainText { get; set; }
+
+    // How many changes each computer has made to it (see Services.Edits).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, int>? Edits { get; set; }
+
+    // What a later version saved with it, so an older one doesn't drop it.
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     public double Completion
     {
@@ -108,7 +116,9 @@ public class Project
             DueDate = DueDate,
             FreeformNotesXaml = FreeformNotesXaml,
             NotesPlainText = NotesPlainText,
-            Notes = new List<ProjectNote>(Notes)
+            Notes = new List<ProjectNote>(Notes),
+            Edits = Edits == null ? null : new Dictionary<string, int>(Edits),
+            Extra = Extra
         };
         foreach (var goal in Goals)
             clone.Goals.Add(goal.Clone());

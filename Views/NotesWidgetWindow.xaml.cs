@@ -13,7 +13,6 @@ public partial class NotesWidgetWindow : Window
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(700) };
     private bool _loading;
     private bool _dirty;
-    private DateTime _seen;
 
     public NotesWidgetWindow(NotesStore store)
     {
@@ -22,9 +21,7 @@ public partial class NotesWidgetWindow : Window
         _saveTimer.Tick += (_, _) => { if (NotesBox.IsReadOnly) FirstLoad(); else Flush(); };
         FirstLoad();
 
-        // Back in front after being away (or written to from the other computer): pick up newer text,
-        // but never over something typed here that isn't saved yet.
-        Activated += (_, _) => { if (!_dirty && _store.LastWriteUtc > _seen) Load(); };
+        Activated += (_, _) => ReloadIfClean();
         Closing += (_, _) => Flush();
 
         var workArea = SystemParameters.WorkArea;
@@ -32,10 +29,11 @@ public partial class NotesWidgetWindow : Window
         Top = workArea.Top + 200;
     }
 
-    // The file changed under the pad (a phone edit): show it, unless something typed here isn't saved yet.
+    // The file changed under the pad (a phone edit, the other computer): show it. With something typed
+    // here that isn't saved yet, saving that puts the two together.
     public void ReloadIfClean()
     {
-        if (!_dirty && _store.LastWriteUtc > _seen) Load();
+        if (!_dirty && _store.HasNews) Load();
     }
 
     // Nothing can be typed until the notes are in: typed into an empty pad, it would be saved over them.
@@ -53,16 +51,20 @@ public partial class NotesWidgetWindow : Window
     // False when the file can't be read right now; what's shown stays, and the next look tries again.
     private bool Load()
     {
-        var written = _store.LastWriteUtc;
         if (_store.Load() is not { } text) return false;
-        _loading = true;
-        var caret = NotesBox.CaretIndex;
-        NotesBox.Text = text;
-        NotesBox.CaretIndex = Math.Min(caret, NotesBox.Text.Length);
-        _seen = written;
-        _loading = false;
+        Show(text);
         SavedText.Text = "";
         return true;
+    }
+
+    private void Show(string text)
+    {
+        _loading = true;
+        var (before, caret, scrolled) = (NotesBox.Text, NotesBox.CaretIndex, NotesBox.VerticalOffset);
+        NotesBox.Text = text;
+        NotesBox.CaretIndex = NoteText.Caret(before, caret, text);
+        NotesBox.ScrollToVerticalOffset(scrolled);
+        _loading = false;
     }
 
     private void NotesBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
@@ -80,8 +82,9 @@ public partial class NotesWidgetWindow : Window
         if (!_dirty) return;
         try
         {
-            _store.Save(NotesBox.Text);
-            _seen = _store.LastWriteUtc;
+            var typed = NotesBox.Text;
+            var saved = _store.Save(typed);
+            if (saved != typed) Show(saved);
             _dirty = false;
             SavedText.Text = "saved";
         }

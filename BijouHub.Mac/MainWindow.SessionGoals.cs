@@ -20,7 +20,7 @@ public partial class MainWindow
     private void SessionGoal_Click(object? sender, RoutedEventArgs e)
     {
         if (_activeProject == null) return;
-        _projectStore.Save(_projects.ToList());
+        _projectStore.Save(_projects);
         _boardBuiltAt = DateTime.MinValue; // the project's progress on Home changed
         RefreshSessionGoals();
     }

@@ -72,6 +72,7 @@ public partial class MainWindow
     {
         var key = DailyPlanStore.Key(DateTime.Today);
         if (_today?.Date == key) return;
+        _dailyStore.TakeNews(); // the new day may have been started on another computer already
 
         var workingOn = _activeTask?.StableKey;
         _loadingDailyPlan = true;
@@ -112,10 +113,8 @@ public partial class MainWindow
 
     private void SaveDailyPlan()
     {
-        if (_today == null || _loadingDailyPlan) return;
-        _today.Goals = _dailyGoals.ToList();
-        _today.Notes = string.IsNullOrWhiteSpace(DailyNotesBox.Text) ? null : DailyNotesBox.Text;
-        _dailyStore.SaveDay(_today);
+        if (PlanOnScreen() is not { } plan) return;
+        _dailyStore.SaveDay(plan);
         UpdateDailyProgress();
         BroadcastDeckGoals();
     }

@@ -20,20 +20,19 @@ public partial class MainWindow
             var inbox = Path.Combine(DataPaths.SyncDir, PhoneInbox.FolderName);
             if (!Directory.Exists(inbox) || !Directory.EnumerateFiles(inbox, "*.json").Any()) return;
 
-            // An open notes editor holds its own copy: save it first, and reload it after.
-            var editing = NotesPanel.Visibility == Visibility.Visible ? _detailProject : null;
-            if (editing != null) SaveFreeformNotes();
+            // The notes editor holds its own copy: save it first, and reload it after.
+            if (NotesPanel.Visibility == Visibility.Visible) SaveFreeformNotes();
 
             var changed = PhoneInbox.TakeFrom(DataPaths.SyncDir, _projects, () => _projectStore.Save(_projects), AppendRichNote);
             _notesWidget?.ReloadIfClean();
             ShowPhoneTaskOrder();
             if (changed.Count == 0) return;
-            if (editing != null && changed.Contains(editing)) LoadFreeformNotes(editing);
+            if (_notesInEditor is { } open && changed.Contains(open)) ReloadNotes(open);
 
             _boardBuiltAt = DateTime.MinValue;
             if (IsSessionActive) RefreshSessionGoals();
             if (ProjectDetailPanel.Visibility == Visibility.Visible && _detailProject is { } shown && changed.Contains(shown))
-                ShowProjectDetail(shown);
+                FillProjectDetail(shown);
         }
         catch (Exception e)
         {
@@ -64,25 +63,8 @@ public partial class MainWindow
     // A line from the phone at the end of a project's own notes, keeping their formatting.
     private static void AppendRichNote(Project project, string line)
     {
-        string? rich = null;
-        if (!string.IsNullOrEmpty(project.FreeformNotesXaml))
-        {
-            try
-            {
-                var document = new FlowDocument();
-                using var before = new MemoryStream(Convert.FromBase64String(project.FreeformNotesXaml));
-                new TextRange(document.ContentStart, document.ContentEnd).Load(before, DataFormats.XamlPackage);
-                document.Blocks.Add(new Paragraph(new Run(line)));
-                using var after = new MemoryStream();
-                new TextRange(document.ContentStart, document.ContentEnd).Save(after, DataFormats.XamlPackage);
-                rich = Convert.ToBase64String(after.ToArray());
-            }
-            catch (Exception e) when (e is FormatException or ArgumentException)
-            {
-                // an older or damaged format: the plain text carries the notes on
-            }
-        }
+        var (rich, was) = (project.FreeformNotesXaml, project.NotesPlainText);
         PhoneInbox.AppendPlain(project, line);
-        project.FreeformNotesXaml = rich;
+        if (!string.IsNullOrEmpty(rich)) project.FreeformNotesXaml = RichNotes.Refit(rich, was, project.NotesPlainText!); // an older or damaged format: the text carries on
     }
 }

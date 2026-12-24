@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace BijouHub.Models;
 
@@ -50,9 +52,12 @@ public class Goal : INotifyPropertyChanged
         }
     }
 
+    // What a later version saved with it, so an older one doesn't drop it.
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public Goal Clone()
     {
-        var clone = new Goal { Id = Id, Name = Name, Weight = Weight, IsComplete = IsComplete };
+        var clone = new Goal { Id = Id, Name = Name, Weight = Weight, IsComplete = IsComplete, Extra = Extra };
         foreach (var sub in SubGoals)
             clone.SubGoals.Add(sub.Clone());
         return clone;

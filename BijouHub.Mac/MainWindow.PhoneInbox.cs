@@ -9,16 +9,19 @@ public partial class MainWindow
     private void TakePhoneChanges()
     {
         // Not under an open dialog: the project editor saves its own copy of the goals over these.
-        if (OwnedWindows.Any(w => w.IsVisible)) return;
+        if (DialogOpen) return;
 
         try
         {
             var inbox = Path.Combine(DataPaths.SyncDir, PhoneInbox.FolderName);
             if (!Directory.Exists(inbox) || !Directory.EnumerateFiles(inbox, "*.json").Any()) return;
 
-            var changed = PhoneInbox.TakeFrom(DataPaths.SyncDir, _projects, () => _projectStore.Save(_projects.ToList()));
+            // The notes box holds its own copy: save it first, and reload it after.
+            SaveProjectNotes();
+            var changed = PhoneInbox.TakeFrom(DataPaths.SyncDir, _projects, () => _projectStore.Save(_projects));
             ShowPhoneTaskOrder();
             if (changed.Count == 0) return;
+            if (_notesLoadedFor is { } open && changed.Contains(open)) ReloadNotes(open);
 
             _boardBuiltAt = DateTime.MinValue;
             if (IsSessionActive) RefreshSessionGoals();

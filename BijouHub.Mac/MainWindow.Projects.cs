@@ -47,7 +47,7 @@ public partial class MainWindow
     private void ProjectGoal_Click(object? sender, RoutedEventArgs e)
     {
         if (_detailProject == null) return;
-        _projectStore.Save(_projects.ToList());
+        _projectStore.Save(_projects);
         RefreshProjectProgress(_detailProject);
         ProjectGoals.ItemsSource = null;
         ProjectGoals.ItemsSource = _detailProject.Goals; // parent completion figures recompute
@@ -61,14 +61,14 @@ public partial class MainWindow
         var name = (await PromptWindow.Ask(this, "Add goal", $"New goal for \"{project.Name}\""))?.Trim();
         if (string.IsNullOrEmpty(name)) return;
         project.Goals.Add(new Goal { Name = name, Weight = 100 });
-        _projectStore.Save(_projects.ToList());
+        _projectStore.Save(_projects);
         _boardBuiltAt = DateTime.MinValue;
         ShowProject(project);
     }
 
     private void PersistProjects()
     {
-        _projectStore.Save(_projects.ToList());
+        _projectStore.Save(_projects);
         _boardBuiltAt = DateTime.MinValue;
         ReloadChannels(); // the project editor can add channels
         RebuildProjectRows();
@@ -151,7 +151,7 @@ public partial class MainWindow
         if (!string.IsNullOrEmpty(dialog.Note))
         {
             project.Notes.Add(new ProjectNote { Timestamp = end, Text = dialog.Note });
-            _projectStore.Save(_projects.ToList());
+            _projectStore.Save(_projects);
         }
         InvalidateTodayLogged();
         BroadcastDeckState(); // the deck's total moves with it

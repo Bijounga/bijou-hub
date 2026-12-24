@@ -304,7 +304,7 @@ public partial class MainWindow
             {
                 record.Note = dialog.Note;
                 project.Notes.Add(new ProjectNote { Text = dialog.Note });
-                _projectStore.Save(_projects.ToList());
+                _projectStore.Save(_projects);
             }
         }
 

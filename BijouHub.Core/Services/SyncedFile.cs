@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO;
+using System.Text;
 
 namespace BijouHub.Services;
 
@@ -14,7 +15,25 @@ public static class SyncedFile
     private sealed class Slot
     {
         public string? Waiting;
+        public Func<bool>? MayReplace;
+        public Action<Mark>? Saved;
         public bool Retrying;
+    }
+
+    // Which version of a file it is, to notice when something else has written it. Null while there's no file.
+    public sealed record Mark(DateTime Written, long Length);
+
+    public static Mark? MarkOf(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists ? new Mark(info.LastWriteTimeUtc, info.Length) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static readonly ConcurrentDictionary<string, Slot> Slots = new(StringComparer.OrdinalIgnoreCase);
@@ -43,13 +62,17 @@ public static class SyncedFile
     public static string ReadOrThrow(string path) =>
         Read(path, patient: true) ?? throw new IOException($"{path} can't be read right now.");
 
-    // Saves it now, or keeps trying in the background until it can. False: it isn't saved yet.
-    public static bool Write(string path, string contents)
+    // Saves it now, or keeps trying in the background until it can. False: it isn't saved yet. `mayReplace` is asked
+    // each time first: while it says no, the file has something in it that has to be taken in before it's replaced.
+    // `saved` is told which version of the file it became, unless something else has already written it again.
+    public static bool Write(string path, string contents, Func<bool>? mayReplace = null, Action<Mark>? saved = null)
     {
         var slot = Slots.GetOrAdd(path, _ => new Slot());
         lock (slot)
         {
             slot.Waiting = contents; // newer than anything that was still waiting
+            slot.MayReplace = mayReplace;
+            slot.Saved = saved;
             if (TryWrite(path, slot)) return true;
             if (!slot.Retrying)
             {
@@ -74,6 +97,23 @@ public static class SyncedFile
         }
     }
 
+    // What still couldn't be saved on the way out, because the drive was already gone, waits on this computer and goes in
+    // the next time.
+    public static string LeftoverOf(string path) => Path.Combine(DataPaths.LocalDir, "unsaved-" + Path.GetFileName(path));
+
+    public static void KeepLeftover(string path, string contents)
+    {
+        try { AtomicFile.WriteAllText(LeftoverOf(path), contents); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ErrorLog.Write($"Couldn't keep what wasn't saved to {path}: {e.Message}"); }
+    }
+
+    // Once what it holds is in the file again.
+    public static void DropLeftover(string path)
+    {
+        try { File.Delete(LeftoverOf(path)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* putting it in twice changes nothing */ }
+    }
+
     // A damaged file mustn't stop BijouHub opening, or be gone once something new is saved: a copy stays beside it.
     public static void KeepDamaged(string path)
     {
@@ -84,9 +124,11 @@ public static class SyncedFile
     private static bool TryWrite(string path, Slot slot)
     {
         if (slot.Waiting == null) return true;
+        if (slot.MayReplace?.Invoke() == false) return false;
         try
         {
             AtomicFile.WriteAllText(path, slot.Waiting);
+            if (slot.Saved != null && MarkOf(path) is { } mark && mark.Length == Encoding.UTF8.GetByteCount(slot.Waiting)) slot.Saved(mark);
             slot.Waiting = null;
             return true;
         }

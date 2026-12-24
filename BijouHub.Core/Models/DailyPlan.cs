@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace BijouHub.Models;
@@ -15,6 +16,12 @@ public class DailyPlan
 
     // Set once the day has taken over the unfinished goals from the one before.
     public bool CarryOverHandled { get; set; }
+
+    // How many changes each computer has made to it (see Services.Edits).
+    public Dictionary<string, int>? Edits { get; set; }
+
+    // What a later version saved with it, so an older one doesn't drop it.
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 // Observable so the home checklist updates in place as goals are ticked, starred or linked.
@@ -163,6 +170,37 @@ public class DailyGoal : INotifyPropertyChanged
     }
 
     [JsonIgnore] public bool HasProject => !string.IsNullOrEmpty(_projectName);
+
+    // What a later version saved with it, so an older one doesn't drop it.
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+
+    // Becomes what the same task is elsewhere, but stays itself: its row on screen and a session hold on to it.
+    public void Take(DailyGoal other)
+    {
+        TaskId = other.TaskId;
+        ListId = other.ListId;
+        CarriedFromId = other.CarriedFromId;
+        Group = other.Group;
+        if (!IsEditing) Text = other.Text;
+        CompletedAt = other.CompletedAt; // first, or ticking it stamps the time now
+        Done = other.Done;
+        Starred = other.Starred;
+        Due = other.Due;
+        DueTime = other.DueTime;
+        MyDay = other.MyDay;
+        NotMyDay = other.NotMyDay;
+        ProjectName = other.ProjectName;
+        ProjectId = other.ProjectId;
+        Extra = other.Extra;
+    }
+
+    // The same task on its own, with nothing on screen listening to it.
+    public DailyGoal Copy()
+    {
+        var copy = (DailyGoal)MemberwiseClone();
+        copy.PropertyChanged = null;
+        return copy;
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

@@ -239,10 +239,12 @@ public partial class MainWindow
 
     private void AddBlocks(IReadOnlyCollection<CalendarEvent> added, string what)
     {
+        RefreshEvents();
         _events.AddRange(added);
         SaveEvents();
         ShowUndo(what, () =>
         {
+            RefreshEvents();
             _events.RemoveAll(e => added.Any(a => a.Id == e.Id));
             SaveEvents();
         });

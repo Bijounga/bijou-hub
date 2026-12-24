@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         _modes = new ObservableCollection<WorkMode>(_modeStore.Load());
         ModesList.ItemsSource = _modes;
         _projects = new ObservableCollection<Project>(_projectStore.Load());
+        InitOtherComputer();
         InitChannels();
 
         VersionText.Text = "v" + MacUpdateService.GetCurrentVersion();
@@ -111,6 +112,7 @@ public partial class MainWindow : Window
             _timerWidget?.Close();
             _blackout?.Close();
             if (IsSessionActive) FinalizeSessionSilently();
+            _projectStore.Leave(_projects);
             SyncedFile.Flush();
         };
     }
@@ -246,13 +248,20 @@ public partial class MainWindow : Window
     private void SaveProjectNotes()
     {
         _projectNotesTimer?.Stop();
-        if (_notesLoadedFor == null) return;
+        if (ReadNotesBox()) _projectStore.Save(_projects);
+    }
+
+    // What's in the box into its video. True if that's something new.
+    private bool ReadNotesBox()
+    {
+        if (_notesLoadedFor is not { } project) return false;
         var text = NotesBox.Text ?? "";
-        if (text == (_notesLoadedFor.NotesPlainText ?? "")) return;
-        _notesLoadedFor.NotesPlainText = text;
-        // The Windows app's rich notes win on Windows; clearing them hands this text over there too.
-        _notesLoadedFor.FreeformNotesXaml = null;
-        _projectStore.Save(_projects.ToList());
+        if (text == (project.NotesPlainText ?? "")) return false;
+        project.NotesPlainText = text;
+        // The formatted copy that Windows keeps doesn't have these words. It's fitted to them there.
+        project.FreeformNotesXaml = null;
+        NoteBackups.Keep(project);
+        return true;
     }
 
     // ---------- Sidebar tools ----------
@@ -321,7 +330,11 @@ public partial class MainWindow : Window
             }
         }
 
+        SaveProjectNotes();
+        SaveDailyPlanNow();
         _dailyStore.Flush();
+        _projectStore.Leave(_projects);
+        _notesLoadedFor = null;
         var settings = _settingsStore.Load();
         settings.DataFolderPath = chosen;
         _settingsStore.Save(settings);
@@ -337,6 +350,7 @@ public partial class MainWindow : Window
         _paces = _paceStore.Load();
         _today = null;
         _projects = new ObservableCollection<Project>(_projectStore.Load());
+        WatchStores();
         ReloadChannels();
         RebuildProjectRows();
         InvalidateTodayLogged();

@@ -72,7 +72,7 @@ public partial class MainWindow : Window
         _projectNotesTimer.Tick += (_, _) =>
         {
             _projectNotesTimer.Stop();
-            if (_detailProject != null && NotesPanel.Visibility == Visibility.Visible) SaveFreeformNotes();
+            if (NotesPanel.Visibility == Visibility.Visible) SaveFreeformNotes();
         };
         NotesRichBox.TextChanged += (_, _) =>
         {
@@ -115,6 +115,7 @@ public partial class MainWindow : Window
 
             if (IsSessionActive)
                 FinalizeSessionSilently();
+            _projectStore.Leave(_projects);
             SyncedFile.Flush();
         };
         // With a reminder or an alert still on screen, BijouHub would go on running with no window of its own.
@@ -133,6 +134,7 @@ public partial class MainWindow : Window
         ModesList.ItemsSource = _modes;
 
         _projects = _projectStore.Load();
+        InitOtherComputer();
         InitChannels();
 
         _blockWatcher.NewBlockedProcessDetected += OnNewBlockedProcessDetected;
@@ -570,6 +572,7 @@ public partial class MainWindow : Window
 
     private void NotesToggle_Click(object sender, RoutedEventArgs e)
     {
+        if (NotesPanel.Visibility == Visibility.Visible) SaveFreeformNotes(); // hidden, the editor isn't read any more
         _notesVisible = !_notesVisible;
         UpdateNotesPanelVisibility();
     }
@@ -770,6 +773,14 @@ public partial class MainWindow : Window
         _detailProject = project;
 
         TypewriterReveal(ProjectDetailName, project.Name);
+        FillProjectDetail(project);
+        LoadFreeformNotes(project);
+        ApplyNoteKeybinds();
+        UpdateNotesPanelVisibility();
+    }
+
+    private void FillProjectDetail(Project project)
+    {
         RefreshProjectProgress();
 
         var totalSeconds = _logService.GetForProject(project.Id).Sum(s => s.ActiveSeconds);
@@ -781,28 +792,21 @@ public partial class MainWindow : Window
             ? project.Notes.OrderByDescending(n => n.Timestamp)
                 .Select(n => $"{n.Timestamp:MMM d, HH:mm} — {n.Text}").ToList()
             : new List<string> { "No notes yet." };
-
-        LoadFreeformNotes(project);
-        ApplyNoteKeybinds();
-        UpdateNotesPanelVisibility();
     }
-
-    // WPF's RichTextBox XAML serializers (both "Xaml" and "XamlPackage") silently drop
-    // InlineUIContainer content, so checklist markers are round-tripped as private-use-area
-    // sentinel characters in the text stream instead, and rebuilt into live markers after load.
-    private const char UncheckedSentinel = '\uE000';
-    private const char CheckedSentinel = '\uE001';
 
     private System.Windows.Threading.DispatcherTimer _projectNotesTimer = null!;
     private bool _loadingProjectNotes;
+    private Project? _notesInEditor; // whose notes they are
 
     private void LoadFreeformNotes(Project project)
     {
         _projectNotesTimer?.Stop();
         _loadingProjectNotes = true;
+        _notesInEditor = null;
         try
         {
             LoadFreeformNotesCore(project);
+            _notesInEditor = project;
         }
         finally
         {
@@ -813,44 +817,46 @@ public partial class MainWindow : Window
     private void LoadFreeformNotesCore(Project project)
     {
         NotesRichBox.Document = new FlowDocument();
-        if (string.IsNullOrEmpty(project.FreeformNotesXaml))
+        // Without formatted notes there's only the text (last edited on the Mac, say). The same for ones that
+        // can't be read: opened empty, they would be saved empty.
+        if (string.IsNullOrEmpty(project.FreeformNotesXaml) || !LoadFormattedNotes(project.FreeformNotesXaml))
         {
-            // No rich content saved from Windows yet — if the Mac app wrote plain-text notes,
-            // show those instead of an empty box, so notes written on Mac aren't invisible here.
-            if (!string.IsNullOrEmpty(project.NotesPlainText))
-            {
-                foreach (var line in project.NotesPlainText.Split('\n'))
-                    NotesRichBox.Document.Blocks.Add(new Paragraph(new Run(line.TrimEnd('\r'))));
-            }
-            return;
+            NotesRichBox.Document = new FlowDocument();
+            RichNotes.Fill(NotesRichBox.Document, project.NotesPlainText);
         }
+        ReplaceSentinelsWithMarkers();
+        RefreshNoteColors();
+    }
 
+    private bool LoadFormattedNotes(string rich)
+    {
         var range = new TextRange(NotesRichBox.Document.ContentStart, NotesRichBox.Document.ContentEnd);
         try
         {
-            using var ms = new MemoryStream(Convert.FromBase64String(project.FreeformNotesXaml));
+            using var ms = new MemoryStream(Convert.FromBase64String(rich));
             range.Load(ms, DataFormats.XamlPackage);
-            ReplaceSentinelsWithMarkers();
+            return true;
         }
         catch (FormatException)
         {
             try
             {
                 // Legacy format: plain UTF8 XAML text (pre-checklist-marker saves).
-                using var ms = new MemoryStream(Encoding.UTF8.GetBytes(project.FreeformNotesXaml));
+                using var ms = new MemoryStream(Encoding.UTF8.GetBytes(rich));
                 range.Load(ms, DataFormats.Xaml);
+                return true;
             }
-            catch
+            catch (Exception e)
             {
-                // Corrupt or incompatible saved content; start fresh rather than crash.
+                ErrorLog.Write("Couldn't read a video's formatted notes, showing their text: " + e.Message);
+                return false;
             }
         }
-        catch
+        catch (Exception e)
         {
-            // Corrupt or incompatible saved content; start fresh rather than crash.
+            ErrorLog.Write("Couldn't read a video's formatted notes, showing their text: " + e.Message);
+            return false;
         }
-
-        RefreshNoteColors();
     }
 
     // Notes never carry a user-chosen text color (the toolbar has no color option), but
@@ -864,9 +870,8 @@ public partial class MainWindow : Window
         doc.ClearValue(FlowDocument.ForegroundProperty);
         ClearForeground(doc.Blocks);
 
-        foreach (var block in doc.Blocks)
+        foreach (var para in RichNotes.Paragraphs(doc.Blocks))
         {
-            if (block is not Paragraph para) continue;
             foreach (var inline in para.Inlines.ToList())
             {
                 if (inline is not InlineUIContainer { Child: Border { Uid: "checklist-marker" } marker } container)
@@ -906,19 +911,37 @@ public partial class MainWindow : Window
     private void SaveFreeformNotes()
     {
         _projectNotesTimer?.Stop();
-        if (_detailProject == null) return;
+        ReadNotesEditor();
+        _projectStore.Save(_projects);
+    }
 
+    // The open editor's notes into their video. The Mac, the phone and the backup have them as plain text (checklist
+    // boxes become "[ ]"/"[x]"), so both forms are kept together.
+    private void ReadNotesEditor()
+    {
+        if (_notesInEditor is not { } project || NotesPanel.Visibility != Visibility.Visible) return;
+        var text = RichNotes.PlainText(NotesRichBox.Document);
+        if (string.IsNullOrEmpty(project.FreeformNotesXaml) && string.IsNullOrWhiteSpace(project.NotesPlainText) && RichNotes.IsEmpty(NotesRichBox.Document)) return;
+
+        // The same notes come out a little different each time they're saved, so it's only replaced when they changed.
+        var rich = FormattedNotes();
+        if (ProjectNews.RichPrint(rich) != ProjectNews.RichPrint(project.FreeformNotesXaml)) project.FreeformNotesXaml = rich;
+        if (!NoteText.Same(text, project.NotesPlainText)) project.NotesPlainText = text;
+        NoteBackups.Keep(project); // this PC's own disk is always there
+    }
+
+    private string FormattedNotes()
+    {
         var swaps = new List<(Paragraph Para, InlineUIContainer Container, Run Sentinel)>();
-        foreach (var block in NotesRichBox.Document.Blocks.ToList())
+        foreach (var para in RichNotes.Paragraphs(NotesRichBox.Document.Blocks).ToList())
         {
-            if (block is not Paragraph para) continue;
             foreach (var inline in para.Inlines.Cast<Inline>().ToList())
             {
                 if (inline is not InlineUIContainer { Child: Border { Uid: "checklist-marker" } border } container)
                     continue;
 
                 var isChecked = border.Child is System.Windows.Shapes.Path;
-                var sentinel = new Run((isChecked ? CheckedSentinel : UncheckedSentinel).ToString());
+                var sentinel = new Run((isChecked ? RichNotes.Ticked : RichNotes.Unticked).ToString());
                 para.Inlines.InsertBefore(container, sentinel);
                 para.Inlines.Remove(container);
                 swaps.Add((para, container, sentinel));
@@ -927,10 +950,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var range = new TextRange(NotesRichBox.Document.ContentStart, NotesRichBox.Document.ContentEnd);
-            using var ms = new MemoryStream();
-            range.Save(ms, DataFormats.XamlPackage);
-            _detailProject.FreeformNotesXaml = Convert.ToBase64String(ms.ToArray());
+            return RichNotes.Save(NotesRichBox.Document);
         }
         finally
         {
@@ -940,66 +960,19 @@ public partial class MainWindow : Window
                 para.Inlines.Remove(sentinel);
             }
         }
-
-        // Mac has no rich text editor, so it reads/writes notes as plain text. Mirror the
-        // rich content into that shared field (checklist markers become literal "[ ]"/"[x]")
-        // so notes written on Windows are still readable there, and vice versa.
-        _detailProject.NotesPlainText = ExtractPlainTextWithChecklist();
-        BackUpNotes(_detailProject); // first: this PC's own disk is always there
-        _projectStore.Save(_projects);
-    }
-
-    // A copy of each video's notes on this PC only, kept apart from the synced file, so another device
-    // saving an older projects.json can't take them. One file per video per day, last 14 days kept.
-    private static void BackUpNotes(Project project)
-    {
-        if (string.IsNullOrWhiteSpace(project.NotesPlainText)) return;
-        try
-        {
-            var folder = System.IO.Path.Combine(DataPaths.LocalDir, "note-backups");
-            Directory.CreateDirectory(folder);
-            var safe = string.Concat(project.Name.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-            File.WriteAllText(System.IO.Path.Combine(folder, $"{DateTime.Today:yyyy-MM-dd} {safe} {project.Id[..8]}.txt"), project.NotesPlainText);
-            foreach (var old in Directory.GetFiles(folder, "*.txt").Where(f => File.GetLastWriteTime(f) < DateTime.Now.AddDays(-14)))
-                File.Delete(old);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            ErrorLog.Write("Couldn't back up notes: " + e.Message);
-        }
-    }
-
-    private string ExtractPlainTextWithChecklist()
-    {
-        var lines = new List<string>();
-        foreach (var block in NotesRichBox.Document.Blocks)
-        {
-            if (block is not Paragraph para) continue;
-            var sb = new System.Text.StringBuilder();
-            foreach (var inline in para.Inlines)
-            {
-                if (inline is Run run)
-                    sb.Append(run.Text);
-                else if (inline is InlineUIContainer { Child: Border { Uid: "checklist-marker" } marker })
-                    sb.Append(marker.Child is System.Windows.Shapes.Path ? "[x] " : "[ ] ");
-            }
-            lines.Add(sb.ToString());
-        }
-        return string.Join(Environment.NewLine, lines);
     }
 
     private void ReplaceSentinelsWithMarkers()
     {
-        foreach (var block in NotesRichBox.Document.Blocks.ToList())
+        foreach (var para in RichNotes.Paragraphs(NotesRichBox.Document.Blocks).ToList())
         {
-            if (block is not Paragraph para) continue;
             foreach (var inline in para.Inlines.Cast<Inline>().ToList())
             {
                 if (inline is not Run run) continue;
-                var idx = run.Text.IndexOfAny(new[] { UncheckedSentinel, CheckedSentinel });
+                var idx = run.Text.IndexOfAny(new[] { RichNotes.Unticked, RichNotes.Ticked });
                 if (idx < 0) continue;
 
-                var isChecked = run.Text[idx] == CheckedSentinel;
+                var isChecked = run.Text[idx] == RichNotes.Ticked;
                 var before = run.Text[..idx];
                 var after = run.Text[(idx + 1)..];
 
@@ -1930,6 +1903,7 @@ public partial class MainWindow : Window
     {
         var key = DailyPlanStore.Key(DateTime.Today);
         if (_today?.Date == key) return;
+        _dailyStore.TakeNews(); // the new day may have been started on another computer already
 
         var workingOn = _activeTask?.StableKey;
         _loadingDailyPlan = true;
@@ -1972,10 +1946,8 @@ public partial class MainWindow : Window
 
     private void SaveDailyPlan()
     {
-        if (_today == null || _loadingDailyPlan) return;
-        _today.Goals = _dailyGoals.ToList();
-        _today.Notes = string.IsNullOrWhiteSpace(DailyNotesBox.Text) ? null : DailyNotesBox.Text;
-        _dailyStore.SaveDay(_today);
+        if (PlanOnScreen() is not { } plan) return;
+        _dailyStore.SaveDay(plan);
         UpdateDailyProgress();
         BroadcastDeckGoals();
     }
@@ -2968,9 +2940,8 @@ public partial class MainWindow : Window
     {
         var point = e.GetPosition(NotesRichBox);
 
-        foreach (var block in NotesRichBox.Document.Blocks)
+        foreach (var para in RichNotes.Paragraphs(NotesRichBox.Document.Blocks))
         {
-            if (block is not Paragraph para) continue;
             foreach (var inline in para.Inlines)
             {
                 if (inline is not InlineUIContainer { Child: Border { Uid: "checklist-marker" } border } container)
