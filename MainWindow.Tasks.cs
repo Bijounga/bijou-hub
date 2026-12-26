@@ -106,7 +106,7 @@ public partial class MainWindow
     // The sidebar's Home / Tasks row for the page that's showing is lit.
     private void SetNavHighlight()
     {
-        Light(NavHomeButton, HomePanel.Visibility == Visibility.Visible);
+        Light(NavHomeButton, HomePanel.Visibility == Visibility.Visible || MorningPanel.Visibility == Visibility.Visible);
         Light(NavTasksButton, TasksPanel.Visibility == Visibility.Visible);
         Light(NavCalendarButton, CalendarPanel.Visibility == Visibility.Visible);
 

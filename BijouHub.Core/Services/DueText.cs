@@ -42,6 +42,9 @@ public static partial class DueText
         };
     }
 
+    // The same inside a sentence: "due tomorrow", but "due Oct 9".
+    public static string DayInSentence(DateTime day, DateTime today) => Math.Abs((day - today).Days) <= 1 ? DayLabel(day, today).ToLowerInvariant() : DayLabel(day, today);
+
     public static TimeOnly? Time(string? value) =>
         value != null && TimeOnly.TryParse(value, CultureInfo.InvariantCulture, out var time) ? time : null;
 

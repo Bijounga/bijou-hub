@@ -129,7 +129,7 @@ public partial class MainWindow
 
     // ---------- Today's plan ----------
 
-    private void PlanDay_Click(object sender, RoutedEventArgs e) => ShowCalendar(DateTime.Today, CalendarMode.Day);
+    private void PlanDay_Click(object sender, RoutedEventArgs e) => ShowMorning(again: _today?.Planned == true);
 
     private void RefreshPlan()
     {
@@ -152,16 +152,18 @@ public partial class MainWindow
         }
         foreach (var (start, end, ev, task) in plan) PlanList.Children.Add(PlanRow(start, end, ev, task, now));
 
-        var fits = plan.All(b => b.End <= now) && _dailyGoals.Any(g => !g.Done && OnMyDay(g) && g.DueTime == null) && DayPlanner.NextFree(_events, now, DayPlanner.DefaultMinutes) != null;
-        if (plan.Count == 0) PlanList.Children.Add(PlanNote(over.Count > 1 ? "Nothing else planned today." : "Nothing blocked out yet."));
-        if (fits)
+        var planned = _today?.Planned == true;
+        if (plan.Count == 0) PlanList.Children.Add(PlanNote(over.Count > 1 ? "Nothing else planned today." : "Nothing planned yet."));
+        // Something's time went by without it getting done, and it has no other today.
+        var slipped = planned && _events.Any(e => e.Start.Date == today && e.End <= now && TaskOf(e) is { Done: false } && !_events.Any(x => x.TaskKey == e.TaskKey && x.End > now));
+        PlanDayText.Text = planned ? "Replan" : "Plan my day";
+        PlanDayButton.ToolTip = planned ? "Lay out the rest of today again, from now" : "Three quick questions, then your day's laid out";
+        System.Windows.Automation.AutomationProperties.SetName(PlanDayButton, planned ? "Replan the rest of today" : "Plan my day");
+        if (slipped)
         {
-            var fit = new Button { Content = "Fit My Day in for me", HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "An hour for each task, one after another around what's already planned" };
-            Themed(fit, StyleProperty, "QuietButton");
-            Themed(fit, ForegroundProperty, "AccentBrush");
-            System.Windows.Automation.AutomationProperties.SetName(fit, "Fit My Day in");
-            fit.Click += (_, _) => FitMyDayIn(DateTime.Today);
-            PlanList.Children.Add(fit);
+            var behind = Quiet("Running behind? Lay out the rest again", "Lay out the rest of today again", () => ShowMorning(again: true), "AccentBrush");
+            behind.HorizontalAlignment = HorizontalAlignment.Left;
+            PlanList.Children.Add(behind);
         }
     }
 

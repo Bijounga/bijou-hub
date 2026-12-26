@@ -46,6 +46,12 @@ public partial class MainWindow
             settings.TaskWidget.Height = place.Height;
             _settingsStore.Save(settings);
         });
+        WidgetLook.TextSize(window, window.SmallerButton, window.BiggerButton, _settingsStore.Load().TaskWidget.TextSize, window.SetTextSize, size =>
+        {
+            var settings = _settingsStore.Load();
+            settings.TaskWidget.TextSize = size;
+            _settingsStore.Save(settings);
+        });
         // Tasks with a pace sit in their own list at the top, whichever tab is open; the tabbed list is the rest.
         _popoutView = new ListCollectionView(_dailyGoals)
         {

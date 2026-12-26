@@ -148,7 +148,11 @@ public partial class MainWindow
                     goal.ProjectName = remote.ProjectName;
                     goal.ProjectId = remote.ProjectId;
                     goal.CompletedAt = remote.CompletedAt;
-                    goal.Done = remote.Done;
+                    if (goal.Done != remote.Done)
+                    {
+                        goal.Done = remote.Done; // ticked on the phone, say
+                        TickStep(goal);
+                    }
                     goal.Due = remote.Due;
                 }
                 else

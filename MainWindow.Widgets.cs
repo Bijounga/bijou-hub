@@ -74,7 +74,16 @@ public partial class MainWindow
         WidgetPlacement.Attach(widget, _settingsStore.Load().NotesWidget, true, place =>
         {
             var settings = _settingsStore.Load();
-            settings.NotesWidget = place;
+            settings.NotesWidget.X = place.X;
+            settings.NotesWidget.Y = place.Y;
+            settings.NotesWidget.Width = place.Width;
+            settings.NotesWidget.Height = place.Height;
+            _settingsStore.Save(settings);
+        });
+        WidgetLook.TextSize(widget, widget.SmallerButton, widget.BiggerButton, _settingsStore.Load().NotesWidget.TextSize, widget.SetTextSize, size =>
+        {
+            var settings = _settingsStore.Load();
+            settings.NotesWidget.TextSize = size;
             _settingsStore.Save(settings);
         });
         widget.Closed += (_, _) => _notesWidget = null;

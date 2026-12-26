@@ -18,11 +18,28 @@ public partial class TasksPopoutWindow : Window
     public TasksPopoutWindow()
     {
         InitializeComponent();
+        WidgetLook.CleanEdge(this);
         var workArea = SystemParameters.WorkArea;
         Left = workArea.Right - Width - 16;
         Top = workArea.Top + 16;
         AddBox.TextChanged += (_, _) => AddHint.Visibility = AddBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    // The lists at `size` times what they were drawn for. The tabs and the add box grow less: the tasks need the room.
+    public void SetTextSize(double size)
+    {
+        static System.Windows.Media.Transform? By(double scale) => scale == 1 ? null : new System.Windows.Media.ScaleTransform(scale, scale);
+        TasksHost.LayoutTransform = AgendaHost.LayoutTransform = By(size);
+        TopBar.LayoutTransform = BottomBar.LayoutTransform = By(Math.Min(size, 1.4));
+        SetValue(UnderChipsProperty, size > 1.2);
+        SetValue(BesideChipsProperty, size <= 1.2);
+    }
+
+    // Where a task's project goes: beside it, or under it when the text is big.
+    public static readonly DependencyProperty UnderChipsProperty = DependencyProperty.Register(nameof(UnderChips), typeof(bool), typeof(TasksPopoutWindow));
+    public static readonly DependencyProperty BesideChipsProperty = DependencyProperty.Register(nameof(BesideChips), typeof(bool), typeof(TasksPopoutWindow), new PropertyMetadata(true));
+    public bool UnderChips => (bool)GetValue(UnderChipsProperty);
+    public bool BesideChips => (bool)GetValue(BesideChipsProperty);
 
     public void ShowCalendarMode(bool calendar)
     {

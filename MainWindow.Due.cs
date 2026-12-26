@@ -144,6 +144,7 @@ public partial class MainWindow
         foreach (var goal in _dailyGoals.Where(g => !g.Done && g.DueAt is DateTime at && at > _lastReminderCheck && at <= now).ToList())
             ShowReminder(goal);
         CheckBlocks(_lastReminderCheck, now);
+        NoticeReturn(now);
         var minutePassed = now.Minute != _lastReminderCheck.Minute;
         _lastReminderCheck = now;
         if (minutePassed && (IsVisible || _tasksPopout != null)) MinutePassed();

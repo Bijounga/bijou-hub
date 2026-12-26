@@ -61,6 +61,7 @@ public static class PlanNews
             known.Start = Copy(here);
         }
         here.CarryOverHandled |= there.CarryOverHandled;
+        here.Planned |= there.Planned;
         if (string.IsNullOrWhiteSpace(here.Notes)) here.Notes = null;
         var after = Print(here, google);
         var save = after != other && compared switch
@@ -185,14 +186,14 @@ public static class PlanNews
 
     public static DailyPlan Copy(DailyPlan day) => new()
     {
-        Date = day.Date, Notes = day.Notes, CarryOverHandled = day.CarryOverHandled, Extra = day.Extra,
+        Date = day.Date, Notes = day.Notes, CarryOverHandled = day.CarryOverHandled, Planned = day.Planned, Extra = day.Extra,
         Edits = day.Edits == null ? null : new Dictionary<string, int>(day.Edits), Goals = day.Goals.Select(g => g.Copy()).ToList()
     };
 
     // Everything about a day that counts as a change to it, as one text to compare.
     public static string Print(DailyPlan day, bool google)
     {
-        var print = new StringBuilder(string.Join('\n', NoteText.Lines(day.Notes))).Append('\u001E').Append(day.CarryOverHandled);
+        var print = new StringBuilder(string.Join('\n', NoteText.Lines(day.Notes))).Append('\u001E').Append(day.CarryOverHandled).Append(day.Planned ? "planned" : "");
         foreach (var task in day.Goals.Select(g => Print(g, google)).OfType<string>().Order(StringComparer.Ordinal)) print.Append('\u001E').Append(task);
         return print.ToString();
     }

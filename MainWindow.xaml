@@ -320,6 +320,8 @@
                                 <MenuItem x:Name="SyncFolderItem" Header="Sync folder…" Click="SyncFolder_Click"/>
                                 <Separator/>
                                 <MenuItem x:Name="StartupItem" Header="Start with Windows" Click="StartupToggle_Click"/>
+                                <MenuItem x:Name="OpenOnDayItem" Header="Open on my day when the PC starts" Click="OpenOnDay_Click"
+                                          ToolTip="BijouHub comes up on planning your day when the PC starts, or wakes after a night asleep"/>
                                 <MenuItem x:Name="KeepRunningItem" Header="Keep running when closed" Click="KeepRunning_Click"/>
                                 <Separator/>
                                 <MenuItem Header="Check for updates" Click="VersionButton_Click"/>
@@ -876,6 +878,11 @@
             </ScrollViewer>
 
             <!-- Home dashboard -->
+        <!-- Planning the day: three questions, then the day laid out. Built in MainWindow.Morning.cs. -->
+        <ScrollViewer x:Name="MorningPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel x:Name="MorningHost" Margin="0,0,14,0"/>
+        </ScrollViewer>
+
         <!-- Home answers one question first: what now? Under it, the tasks picked for today and the day's
              plan. Everything else folds away below, each under a line that says what's in it. -->
         <ScrollViewer x:Name="HomePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
@@ -1088,10 +1095,9 @@
                     <StackPanel x:Name="TodayPlanColumn" Grid.Column="2">
                         <DockPanel Margin="0,0,0,8" LastChildFill="False">
                             <TextBlock FontSize="11" FontWeight="SemiBold" VerticalAlignment="Bottom" Foreground="{DynamicResource MutedTextBrush}"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="TODAY'S PLAN"/></TextBlock>
-                            <Button DockPanel.Dock="Right" Click="PlanDay_Click" Cursor="Hand" VerticalAlignment="Bottom" ToolTip="Block out your day on the calendar"
-                                    AutomationProperties.Name="Plan my day">
+                            <Button x:Name="PlanDayButton" DockPanel.Dock="Right" Click="PlanDay_Click" Cursor="Hand" VerticalAlignment="Bottom">
                                 <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                <TextBlock Text="Plan my day" FontSize="12" Foreground="{DynamicResource AccentBrush}"/>
+                                <TextBlock x:Name="PlanDayText" FontSize="12" Foreground="{DynamicResource AccentBrush}"/>
                             </Button>
                         </DockPanel>
                         <Border x:Name="PlanCard" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"

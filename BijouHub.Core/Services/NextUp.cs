@@ -37,14 +37,14 @@ public sealed record NextUp(
         }
 
         DateTime? Planned(DailyGoal g) => open.Where(e => e.TaskKey == g.StableKey && e.Start > now && e.Start.Date == now.Date).Select(e => (DateTime?)e.Start).Min();
-        var mine = goals.Where(g => !g.Done && MyDay.Has(g, today)).Select(g => (Task: g, At: Planned(g))).ToList();
+        var mine = goals.Where(g => !g.Done && MyDay.Has(g, today)).Select(g => (Task: g, At: Planned(g) ?? (g.DueAt is { } due && due > now && due.Date == now.Date ? due : null))).ToList();
         if (mine.Count > 0)
         {
-            var (task, at) = mine.FirstOrDefault(m => m.At == null) is { Task: not null } free ? free : mine.MinBy(m => m.At);
+            var (task, _) = mine.FirstOrDefault(m => m.At == null) is { Task: not null } free ? free : mine.MinBy(m => m.At);
             var project = ProjectFor(task.ProjectId);
             var after = DayPlanner.Next(open.Where(e => e.TaskKey != task.StableKey).ToList(), now); // its own time isn't what comes after it
             return new NextUp(NextUpKind.Task, task.Text,
-                Join(project?.Name ?? task.ProjectName, DueText.Chip(task, now.Date, now).Text, at is { } start ? $"Planned for {Clock(start)}" : null),
+                Join(project?.Name ?? task.ProjectName, DueText.Chip(task, now.Date, now).Text, Planned(task) is { } start ? $"Planned for {Clock(start)}" : null),
                 task, project, null, after == null ? null : $"{Clock(after.Start)}  {Name(after)}");
         }
 

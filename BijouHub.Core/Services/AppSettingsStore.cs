@@ -46,6 +46,12 @@ public class AppSettings
     // keep working.
     public bool KeepRunningWhenClosed { get; set; }
 
+    // BijouHub comes up on planning the day when the PC starts (or wakes after a night asleep), instead of
+    // starting hidden. The day it last came up by itself, and the day that was waved away.
+    public bool OpenOnMyDay { get; set; } = true;
+    public string? DayAskedOn { get; set; }
+    public string? DaySkippedOn { get; set; }
+
     // Finished tasks are shown (under the list) rather than tucked away.
     public bool ShowCompletedGoals { get; set; }
 
@@ -125,6 +131,9 @@ public class WidgetSettings
     public int? Y { get; set; }
     public double? Width { get; set; }
     public double? Height { get; set; }
+
+    // How big its text is (1 is as designed).
+    public double TextSize { get; set; } = 1;
 }
 
 public class AppSettingsStore

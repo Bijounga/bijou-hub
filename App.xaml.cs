@@ -104,16 +104,18 @@ public partial class App : Application
 
         watchdog.Step("opening BijouHub");
         var window = new MainWindow();
-        // Started at sign-in with "keep running in the background" on, or with widgets set to open at
-        // startup: straight to the tray, with just the widgets showing.
+        // Started at sign-in, it comes up on planning the day. With that turned off, and "keep running in the
+        // background" on or widgets set to open at startup: straight to the tray, with just the widgets showing.
+        var atStart = e.Args.Contains(StartupService.TrayArgument);
         var widgetsAtStartup = settings.TaskWidget.ShowAtStartup || settings.TimerWidget.ShowAtStartup || settings.NotesWidget.ShowAtStartup;
-        if (e.Args.Contains(StartupService.TrayArgument) && (settings.KeepRunningWhenClosed || widgetsAtStartup)) window.StartInTray();
+        if (atStart && !settings.OpenOnMyDay && (settings.KeepRunningWhenClosed || widgetsAtStartup)) window.StartInTray();
         else
         {
+            window.OpenOnMyDay(atSignIn: atStart);
             window.Show();
-            // Started by something other than the user's own click (a Stream Deck key): Windows would
+            // Started by something other than the user's own click (signing in, a Stream Deck key): Windows would
             // leave the new window behind whatever is in front, with only the always-on-top widgets showing.
-            if (!e.Args.Contains(StartupService.TrayArgument)) ForegroundWindow.Raise(window);
+            if (!atStart || settings.OpenOnMyDay) ForegroundWindow.Raise(window);
         }
         _instance?.Listen(() => Dispatcher.Invoke(window.ShowFromAnotherStart));
         window.OpenStartupWidgets();

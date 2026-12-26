@@ -17,6 +17,9 @@ public class DailyPlan
     // Set once the day has taken over the unfinished goals from the one before.
     public bool CarryOverHandled { get; set; }
 
+    // The day was planned (see Services.MorningPlan), so nothing asks about it again.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Planned { get; set; }
+
     // How many changes each computer has made to it (see Services.Edits).
     public Dictionary<string, int>? Edits { get; set; }
 

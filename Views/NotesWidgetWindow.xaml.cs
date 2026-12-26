@@ -17,6 +17,7 @@ public partial class NotesWidgetWindow : Window
     public NotesWidgetWindow(NotesStore store)
     {
         InitializeComponent();
+        WidgetLook.CleanEdge(this);
         _store = store;
         _saveTimer.Tick += (_, _) => { if (NotesBox.IsReadOnly) FirstLoad(); else Flush(); };
         FirstLoad();
@@ -28,6 +29,8 @@ public partial class NotesWidgetWindow : Window
         Left = workArea.Right - Width - 16;
         Top = workArea.Top + 200;
     }
+
+    public void SetTextSize(double size) => NotesBox.FontSize = 14 * size;
 
     // The file changed under the pad (a phone edit, the other computer): show it. With something typed
     // here that isn't saved yet, saving that puts the two together.

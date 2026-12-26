@@ -171,6 +171,7 @@ public partial class MainWindow : Window
         UpdateSyncFolderButtonLabel();
         UpdateStartupButtonLabel();
         InitTray();
+        InitMorning();
         ShowHome();
         _ = CheckForUpdateAsync();
         // Kept running in the tray, BijouHub can go days without a restart: look again every few hours.
@@ -554,6 +555,7 @@ public partial class MainWindow : Window
         ActiveSessionPanel.Visibility = Visibility.Collapsed;
         ProjectDetailPanel.Visibility = Visibility.Collapsed;
         HomePanel.Visibility = Visibility.Collapsed;
+        MorningPanel.Visibility = Visibility.Collapsed;
 
         ActiveSessionBanner.Visibility = IsSessionActive ? Visibility.Visible : Visibility.Collapsed;
         if (IsSessionActive)
@@ -2003,7 +2005,11 @@ public partial class MainWindow : Window
             UpdateDailyProgress();
             return;
         }
-        if (e.PropertyName == nameof(DailyGoal.Done) && sender is DailyGoal ticked) LetGo(ticked);
+        if (e.PropertyName == nameof(DailyGoal.Done) && sender is DailyGoal ticked)
+        {
+            LetGo(ticked);
+            TickStep(ticked);
+        }
         if (e.PropertyName == nameof(DailyGoal.Starred)) PinStarredGoals();
         SaveDailyPlan();
         if (e.PropertyName is nameof(DailyGoal.Done) or nameof(DailyGoal.Text) or nameof(DailyGoal.Due) or nameof(DailyGoal.Group))
