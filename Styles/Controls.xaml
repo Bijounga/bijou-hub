@@ -91,7 +91,7 @@
         </Setter>
     </Style>
 
-    <Style x:Key="QuickLaunchTileStyle" TargetType="Button">
+    <Style x:Key="TimerTileStyle" TargetType="Button">
         <Setter Property="Width" Value="96"/>
         <Setter Property="Height" Value="104"/>
         <Setter Property="Margin" Value="0,0,12,12"/>

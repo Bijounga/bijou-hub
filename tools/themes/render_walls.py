@@ -166,9 +166,15 @@ def render(name, spec, w=1280, h=800, scale=2):
     png = os.path.join(OUT, f"{name}.png")
     subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars",
                     f"--user-data-dir={PROFILE}", f"--force-device-scale-factor={scale}",
-                    f"--window-size={w},{h}", f"--screenshot={png}",
+                    f"--window-size={w + 60},{h + 200}", f"--screenshot={png}",
                     "--virtual-time-budget=3000", "file:///" + html.replace("\\", "/")],
                    check=True, capture_output=True)
+    # Edge can leave the window's own edges unpainted, so the window is bigger than the picture.
+    im = Image.open(png).convert("RGB").crop((0, 0, w * scale, h * scale))
+    im.save(png)
+    for edge in ((0, 0, w * scale, 4), (0, h * scale - 4, w * scale, h * scale), (0, 0, 4, h * scale), (w * scale - 4, 0, w * scale, h * scale)):
+        bare = sum(1 for p in im.crop(edge).getdata() if min(p) > 253)
+        assert bare < 200, f"{name}: bare white along {edge}"
     return png
 
 

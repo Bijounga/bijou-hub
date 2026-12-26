@@ -75,6 +75,11 @@ public partial class MainWindow
         var width = HomePanel.ActualWidth - 22;
         if (width <= 0) return;
 
+        // The way to planning the day goes under the date where there's no room beside it.
+        var headBeside = width >= 660;
+        DockPanel.SetDock(PlanDayButton, headBeside ? Dock.Right : Dock.Bottom);
+        PlanDayButton.Margin = headBeside ? new Thickness(20, 0, 0, 0) : new Thickness(0, 12, TileGap - 4, 0);
+
         Arrange(width >= 1180 ? HomeShape.Three : width >= 720 ? HomeShape.Two : HomeShape.One);
         FitHomeDate();
 

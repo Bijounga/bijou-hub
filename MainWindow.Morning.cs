@@ -15,24 +15,28 @@ using BijouHub.Services.GoogleTasks;
 
 namespace BijouHub;
 
-// Your day: what BijouHub opens on when the PC starts. Three quick questions (how long, how much energy, what else is
-// on), then the day laid out with a time for each thing, and under it what each video and list has to offer. Nothing
-// is saved until "Save plan". Services.MorningPlan does the thinking.
+// Planning the day: what BijouHub opens on until today is planned, or skipped. Three steps: what has to get done (typed
+// in, or ticked), how much time and energy there is, then the day laid out with a time for each thing, beside what each
+// video and list has to offer. Nothing is saved until "Save plan". Services.MorningPlan does the thinking.
 public partial class MainWindow
 {
     private const int PicksShown = 3;       // of each video or list, before "more"
+    private const int FirstPicksShown = 7;  // on the first step
     private const int VideosShown = 3;
     private const int DayStartsAt = 4;      // before this, it's still the night before
     private const double PlanBesideAt = 860;
 
+    private enum DayStep { Tasks = 1, Time, Plan }
+
     // The day as it's being planned.
     private sealed class DayDraft
     {
+        public DayStep Step = DayStep.Tasks;
         public DateTime Date = DateTime.Today;
         public int Minutes = 120;
         public (int Minutes, bool SameWeekday)? Usual;
         public Energy Energy = Energy.Normal;
-        public bool Planning;                              // past the questions
+        public bool Planning => Step == DayStep.Plan;
         public bool Again;                                 // the rest of a day that was planned before
         public int Later;                                  // the start, put off by this many minutes
         public readonly List<CalendarEvent> Said = new();  // fixed things typed in just now
@@ -41,6 +45,18 @@ public partial class MainWindow
         public List<Pick> Plan = new();
         public HashSet<string> Released = new();           // blocks that are laid out again
         public readonly HashSet<string> Opened = new();    // groups showing all they have
+        public readonly HashSet<string> Wanted = new();    // ticked by hand, by key: it stays so whichever step is up
+        public readonly HashSet<string> Unwanted = new();
+
+        public bool Has(Pick pick) => Planning ? Plan.Contains(pick) : Wanted.Contains(pick.Key) || pick.Mine && !Unwanted.Contains(pick.Key);
+
+        public void Set(Pick pick, bool on)
+        {
+            (on ? Unwanted : Wanted).Remove(pick.Key);
+            (on ? Wanted : Unwanted).Add(pick.Key);
+            if (!on) Plan.Remove(pick);
+            else if (Planning && !Plan.Contains(pick)) Plan.Add(pick);
+        }
     }
 
     private DayDraft? _day;
@@ -53,11 +69,13 @@ public partial class MainWindow
         _openOnDay = _settingsStore.Load().OpenOnMyDay;
         OpenOnDayItem.IsChecked = _openOnDay;
         MorningPanel.SizeChanged += (_, _) => FitMorning();
-        // Brought back from the tray on a new day. Asked a moment later, so a click that goes to some page isn't overruled.
+        PlanDayButton.MouseEnter += (_, _) => Motion.Nudge(PlanDayArrow, 5);
+        PlanDayButton.MouseLeave += (_, _) => Motion.Nudge(PlanDayArrow, 0);
+        // Brought back from the tray. Asked a moment later, so a click that goes to some page isn't overruled.
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible && IsLoaded)
-                Dispatcher.BeginInvoke(() => { if (IsVisible && HomePanel.Visibility == Visibility.Visible) OfferMorning(DateTime.Now, once: true); }, DispatcherPriority.Loaded);
+                Dispatcher.BeginInvoke(() => { if (IsVisible && HomePanel.Visibility == Visibility.Visible) OfferMorning(DateTime.Now); }, DispatcherPriority.Loaded);
         };
     }
 
@@ -70,12 +88,12 @@ public partial class MainWindow
         OpenOnDayItem.IsChecked = _openOnDay;
     }
 
-    // The window just opened: at sign-in, or because it was clicked.
-    public void OpenOnMyDay(bool atSignIn) => OfferMorning(DateTime.Now, once: !atSignIn);
+    // The window just opened.
+    public void OpenOnMyDay() => OfferMorning(DateTime.Now);
 
-    // Shows the page if today isn't planned yet (here or on another computer) and wasn't waved away. `once`: not again
-    // if it came up by itself today already.
-    private bool OfferMorning(DateTime now, bool once)
+    // Shows the page if today isn't planned yet (here or on another computer) and wasn't skipped. `once`: not if it
+    // came up today already, for when nobody opened anything.
+    private bool OfferMorning(DateTime now, bool once = false)
     {
         if (!_openOnDay || now.Hour < DayStartsAt || IsSessionActive) return false;
         if (MorningPanel.Visibility == Visibility.Visible && _day?.Date == now.Date) return false; // it's up
@@ -131,8 +149,34 @@ public partial class MainWindow
         _day = new DayDraft { Again = again, Usual = usual };
         _day.Minutes = MorningPlan.Nearest(_dailyTargetMinutes ?? usual?.Minutes ?? 120, LengthsLeft(now));
         if (again) PlanAgain(now);
+        else LookForPicks(now);
         DrawMorning(arriving: true);
-        MorningPanel.ScrollToTop();
+        MorningScroll.ScrollToTop();
+        TypeHere();
+    }
+
+    // Ready to type in what's on today, without clicking the box first.
+    private void TypeHere() => Dispatcher.BeginInvoke(() =>
+    {
+        if (MorningPanel.IsVisible && _day != null) Within<TextBox>(MorningHost).FirstOrDefault(b => AutomationProperties.GetAutomationId(b) == "DaySaidBox")?.Focus();
+    }, DispatcherPriority.Input);
+
+    // On to a step, or back to one.
+    private void GoToStep(DayStep step)
+    {
+        var day = _day!;
+        if (_saidPending?.Invoke() is { } typed && typed.Trim().Length > 0) TakeSaid(typed); // it counts, added or not
+        if (step == day.Step) { DrawMorning(); return; }
+        var back = step < day.Step;
+        if (step == DayStep.Plan) MakePlan();
+        else day.Step = step;
+        DrawMorning();
+        MorningScroll.ScrollToTop();
+        Motion.SlideFrom(MorningHost, back ? -48 : 48, 0, Motion.Medium);
+        Motion.Fade(MorningHost, ms: Motion.Medium);
+        if (step == DayStep.Tasks) TypeHere();
+        // Enter goes on from here, too.
+        if (step == DayStep.Time) Dispatcher.BeginInvoke(() => _onward?.Focus(), DispatcherPriority.Input);
     }
 
     private static List<int> LengthsLeft(DateTime now)
@@ -155,16 +199,18 @@ public partial class MainWindow
         _day!.Offered = _day.Typed.Concat(MorningPlan.Candidates(_dailyGoals, _projects, LeadVideos(), DraftEvents(), PaceLeft, now, _day.Energy)).ToList();
     }
 
+    // What was ticked and typed, and the best of the rest for the time that's left.
     private void MakePlan()
     {
         var now = DateTime.Now;
+        var day = _day!;
         RefreshEvents();
+        foreach (var typed in day.Typed) typed.Minutes = Math.Max(15, MorningPlan.Sitting(day.Energy).Other);
         LookForPicks(now);
+        foreach (var pick in day.Offered) pick.Picked = day.Wanted.Contains(pick.Key);
         var already = DraftEvents().Where(e => e.TaskKey != null && e.Start.Date == now.Date && e.End > now).Sum(e => e.Minutes);
-        _day!.Plan = MorningPlan.Choose(_day.Offered, _day.Minutes, _day.Energy, already);
-        _day.Planning = true;
-        DrawMorning(arriving: true);
-        MorningPanel.ScrollToTop();
+        day.Plan = MorningPlan.Choose(day.Offered.Where(p => !day.Unwanted.Contains(p.Key)).ToList(), day.Minutes, day.Energy, already);
+        day.Step = DayStep.Plan;
     }
 
     // The rest of a planned day from now on: what's ahead, and what its time went by for, in the order it was in.
@@ -178,7 +224,7 @@ public partial class MainWindow
         foreach (var pick in _day.Plan)
             if (last.TryGetValue(pick.Key, out var block)) pick.Minutes = Math.Clamp(block.Minutes / 15 * 15, 15, 240);
         _day.Minutes = Math.Max(15, _day.Plan.Sum(p => p.Minutes));
-        _day.Planning = true;
+        _day.Step = DayStep.Plan;
     }
 
     // What was typed: fixed things and things to do. False when there's nothing in it.
@@ -194,14 +240,13 @@ public partial class MainWindow
             }
             if (_day!.Offered.FirstOrDefault(p => Steps.Same(p.Text, item.Text)) is { } known)
             {
-                if (_day.Planning && !_day.Plan.Contains(known)) _day.Plan.Add(known); // it's on a list already
-                if (_day.Planning) continue;
+                _day.Set(known, true); // it's on a list already
+                continue;
             }
             var pick = new Pick { Key = "typed:" + Guid.NewGuid(), Text = item.Text, Typed = true, Minutes = Math.Max(15, MorningPlan.Sitting(_day.Energy).Other), Why = "Added today" };
             _day.Typed.Add(pick);
-            if (!_day.Planning) continue;
             _day.Offered.Insert(0, pick);
-            _day.Plan.Add(pick);
+            _day.Set(pick, true);
         }
         return items.Count > 0;
     }
@@ -214,9 +259,12 @@ public partial class MainWindow
         // Everything's drawn anew, so whoever is on the keyboard is put back where they were.
         var focused = MorningPanel.IsKeyboardFocusWithin && Keyboard.FocusedElement is DependencyObject at ? AutomationProperties.GetName(at) : null;
         MorningHost.Children.Clear();
-        MorningHost.MaxWidth = _day.Planning ? 2000 : 1500;
-        if (_day.Planning) DrawPlan();
-        else DrawQuestions();
+        MorningHost.MaxWidth = _day.Planning ? 2000 : 1180;
+        _saidPending = null;
+        DrawSteps();
+        if (_day.Step == DayStep.Tasks) DrawTasksStep();
+        else if (_day.Step == DayStep.Time) DrawTimeStep();
+        else DrawPlan();
         FitMorning();
         if (arriving) Motion.RiseAll(MorningTiles(), step: _day.Planning ? 30 : 60);
         if (!string.IsNullOrEmpty(focused))
@@ -322,19 +370,146 @@ public partial class MainWindow
         return number;
     }
 
-    // ---------- The questions ----------
+    // ---------- The steps ----------
 
-    private void DrawQuestions()
+    // Along the top: which step this is, with a way to each of them, and the way out.
+    private void DrawSteps()
+    {
+        var day = _day!;
+        MorningBar.Children.Clear();
+        MorningBar.Visibility = day.Again ? Visibility.Collapsed : Visibility.Visible;
+        if (day.Again) return;
+
+        var skip = new Button { Content = "Skip today", Padding = new Thickness(18, 9, 18, 9), FontSize = 14.5, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Straight to Home. You're not asked again today." };
+        Motion.SetPress(skip, true);
+        AutomationProperties.SetName(skip, "Skip today");
+        skip.Click += (_, _) => SkipDay();
+        MorningBar.Children.Add(skip);
+
+        var steps = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (step, name) in new[] { (DayStep.Tasks, "Tasks"), (DayStep.Time, "Time"), (DayStep.Plan, "Your day") })
+        {
+            var (now, done) = (step == day.Step, step < day.Step);
+            if (step > DayStep.Tasks)
+            {
+                var line = new Border { Width = 26, Height = 2, CornerRadius = new CornerRadius(1), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 2, 0) };
+                Themed(line, Border.BackgroundProperty, step <= day.Step ? "AccentBrush" : "SegmentTrackBrush");
+                steps.Children.Add(line);
+            }
+            var number = Words(done ? "\uE73E" : ((int)step).ToString(), done ? 12 : 13.5, now || done ? "AccentBrush" : "MutedTextBrush", strong: true);
+            if (done) Themed(number, StyleProperty, "IconGlyph");
+            number.HorizontalAlignment = HorizontalAlignment.Center;
+            number.VerticalAlignment = VerticalAlignment.Center;
+            var mark = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(now ? 2 : 1), Child = number };
+            Themed(mark, Border.BackgroundProperty, now ? "PickedBrush" : "SegmentTrackBrush");
+            if (now || done) Themed(mark, Border.BorderBrushProperty, "AccentBrush");
+            var words = Words(name, 14.5, now ? "TextBrush" : "MutedTextBrush", strong: now, margin: new Thickness(9, 0, 0, 0));
+            words.VerticalAlignment = VerticalAlignment.Center;
+            var go = Quiet("", $"Step {(int)step}: {name}", () => GoToStep(step));
+            go.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, words } };
+            AutomationProperties.SetItemStatus(go, now ? "current" : done ? "done" : "");
+            steps.Children.Add(go);
+        }
+        MorningBar.Children.Add(steps);
+        FitSteps();
+    }
+
+    // The steps in the middle, or at the left where the way out would be on top of them.
+    private void FitSteps()
+    {
+        if (MorningBar.Children.OfType<StackPanel>().FirstOrDefault() is { } steps)
+            steps.HorizontalAlignment = MorningPanel.ActualWidth >= 700 ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+    }
+
+    private static StackPanel StepHead(string over, string title, string under) => new()
+    {
+        Margin = new Thickness(4, 0, 0, 24),
+        Children = { Words(over, 17, "AccentBrush", strong: true), Heading(title, 42), Words(under, 16, "MutedTextBrush", margin: new Thickness(1, 4, 0, 0)) }
+    };
+
+    private void AddStep(FrameworkElement head, UIElement left, UIElement right, params Button[] foot)
+    {
+        _questions = new Grid();
+        foreach (var part in new[] { left, right }) _questions.Children.Add(Tile(part, new Thickness(24, 20, 24, 24)));
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 24, 0, 24) };
+        foreach (var button in foot)
+        {
+            if (row.Children.Count > 0) button.Margin = new Thickness(14, 0, 0, 0);
+            row.Children.Add(button);
+        }
+        _onward = foot[0];
+        foreach (var part in new FrameworkElement[] { head, _questions, row }) MorningHost.Children.Add(part);
+    }
+
+    // First: what has to get done today. Typed in, or ticked.
+    private void DrawTasksStep()
+    {
+        var day = _day!;
+        var now = DateTime.Now;
+        void Next() => GoToStep(DayStep.Time);
+
+        var typed = new StackPanel { Children = { Question("Type it in") } };
+        typed.Children.Add(SaidBox("call mom, gym at 6, class 2-4pm", "Anything else on today", whenEmpty: Next));
+        var chips = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        foreach (var said in day.Said.OrderBy(e => e.Start))
+            chips.Children.Add(SaidChip($"{said.Title}  {Clock(said.Start)} to {Clock(said.End)}", said.Title, () => day.Said.Remove(said)));
+        foreach (var pick in day.Typed)
+            chips.Children.Add(SaidChip(pick.Text, pick.Text, () => { day.Typed.Remove(pick); day.Offered.Remove(pick); day.Set(pick, false); }));
+        // The same things as a week ago (a class, a shift), a click away.
+        foreach (var before in _events.Where(e => e.Start.Date == now.Date.AddDays(-7) && e.TaskKey == null && e.Title.Length > 0 && e.End.AddDays(7) > now)
+                     .Where(e => !DraftEvents().Any(x => x.Start.Date == now.Date && Steps.Same(x.Title, e.Title))).OrderBy(e => e.Start).Take(4).ToList())
+        {
+            var add = Quiet($"＋  {before.Title}, {Clock(before.Start)}, like last week", "Add " + before.Title + " like last week", () =>
+            {
+                var copy = before.Clone();
+                (copy.Id, copy.Start, copy.End) = (Guid.NewGuid().ToString(), before.Start.AddDays(7), before.End.AddDays(7));
+                day.Said.Add(copy);
+                DrawMorning();
+            }, "AccentBrush");
+            chips.Children.Add(add);
+        }
+        if (chips.Children.Count > 0) typed.Children.Add(chips);
+        var set = _events.Where(e => e.Start.Date == now.Date && e.End > now).OrderBy(e => e.Start).ToList();
+        if (set.Count > 0)
+        {
+            typed.Children.Add(Words("On your calendar already", 13, "MutedTextBrush", margin: new Thickness(2, 14, 0, 6)));
+            foreach (var ev in set)
+            {
+                var line = new DockPanel { Margin = new Thickness(2, 3, 0, 3) };
+                var bar = new Border { Width = 5, CornerRadius = new CornerRadius(2.5), Margin = new Thickness(0, 1, 10, 1), Background = HexBrush(ev.Color) };
+                var at = Words(Clock(ev.Start), 14, "MutedTextBrush", margin: new Thickness(10, 0, 0, 0));
+                DockPanel.SetDock(bar, Dock.Left);
+                DockPanel.SetDock(at, Dock.Right);
+                line.Children.Add(bar);
+                line.Children.Add(at);
+                line.Children.Add(Words(ev.Title.Length == 0 ? "(No title)" : ev.Title, 14.5));
+                typed.Children.Add(line);
+            }
+        }
+
+        var list = new StackPanel { Children = { Question("Or pick from your tasks") } };
+        var picks = day.Offered.Where(p => !p.Typed).ToList();
+        var shown = day.Opened.Contains(AllPicks) ? picks : picks.Where((p, i) => i < FirstPicksShown || day.Has(p)).ToList();
+        foreach (var pick in shown) list.Children.Add(PickRow(pick, sayWhere: true));
+        if (picks.Count == 0) list.Children.Add(Words("No open tasks, and no video has a next step.", 14.5, "MutedTextBrush"));
+        if (shown.Count < picks.Count)
+        {
+            var more = Quiet($"{picks.Count - shown.Count} more", "Show all your tasks", () => { day.Opened.Add(AllPicks); DrawMorning(); });
+            more.HorizontalAlignment = HorizontalAlignment.Left;
+            more.Margin = new Thickness(22, 2, 0, 0);
+            list.Children.Add(more);
+        }
+
+        AddStep(StepHead($"{PartOfDay(now)}, it's {now:dddd, MMMM d}", "What has to get done today?", "Not sure? Leave it. The best next things get picked for you."), typed, list, Accent("Next", "Next", Next));
+    }
+
+    // Then: how much of a day it is. Both have an answer already, so it can be one click.
+    private void DrawTimeStep()
     {
         var day = _day!;
         var now = DateTime.Now;
 
-        var head = new StackPanel { Margin = new Thickness(4, 0, 0, 26) };
-        head.Children.Add(Words(PartOfDay(now), 17, "AccentBrush", strong: true));
-        head.Children.Add(Heading(now.ToString("dddd, MMMM d"), 44));
-        head.Children.Add(Words("Three quick questions, then your day's laid out.", 16, "MutedTextBrush", margin: new Thickness(1, 4, 0, 0)));
-
-        // How long: the answer big, the choices under it.
+        // The answer big, the choices under it.
         var time = new StackPanel { Children = { Question("How long do you want to work?") } };
         time.Children.Add(Number(DurationText.Format(day.Minutes), 64, "AccentBrush"));
         time.Children.Add(Words(day.Usual is not { } usual ? "today"
@@ -352,54 +527,9 @@ public partial class MainWindow
             energy.Children.Add(choice);
         }
 
-        var else_ = new StackPanel { Children = { Question("Anything else on today?") } };
-        else_.Children.Add(SaidBox("class 2-4pm, gym at 6, call mom", "Anything else on today", whenEmpty: MakePlan));
-        var chips = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var said in day.Said.OrderBy(e => e.Start))
-            chips.Children.Add(SaidChip($"{said.Title}  {Clock(said.Start)} to {Clock(said.End)}", said.Title, () => day.Said.Remove(said)));
-        foreach (var typed in day.Typed)
-            chips.Children.Add(SaidChip(typed.Text, typed.Text, () => day.Typed.Remove(typed)));
-        // The same things as a week ago (a class, a shift), a click away.
-        foreach (var before in _events.Where(e => e.Start.Date == now.Date.AddDays(-7) && e.TaskKey == null && e.Title.Length > 0 && e.End.AddDays(7) > now)
-                     .Where(e => !DraftEvents().Any(x => x.Start.Date == now.Date && Steps.Same(x.Title, e.Title))).OrderBy(e => e.Start).Take(4).ToList())
-        {
-            var add = Quiet($"＋  {before.Title}, {Clock(before.Start)}, like last week", "Add " + before.Title + " like last week", () =>
-            {
-                var copy = before.Clone();
-                (copy.Id, copy.Start, copy.End) = (Guid.NewGuid().ToString(), before.Start.AddDays(7), before.End.AddDays(7));
-                day.Said.Add(copy);
-                DrawMorning();
-            }, "AccentBrush");
-            chips.Children.Add(add);
-        }
-        if (chips.Children.Count > 0) else_.Children.Add(chips);
-        var set = _events.Where(e => e.Start.Date == now.Date && e.End > now).OrderBy(e => e.Start).ToList();
-        if (set.Count > 0)
-        {
-            else_.Children.Add(Words("On your calendar already", 13, "MutedTextBrush", margin: new Thickness(2, 14, 0, 6)));
-            foreach (var ev in set)
-            {
-                var line = new DockPanel { Margin = new Thickness(2, 3, 0, 3) };
-                var bar = new Border { Width = 5, CornerRadius = new CornerRadius(2.5), Margin = new Thickness(0, 1, 10, 1), Background = HexBrush(ev.Color) };
-                var at = Words(Clock(ev.Start), 14, "MutedTextBrush", margin: new Thickness(10, 0, 0, 0));
-                DockPanel.SetDock(bar, Dock.Left);
-                DockPanel.SetDock(at, Dock.Right);
-                line.Children.Add(bar);
-                line.Children.Add(at);
-                line.Children.Add(Words(ev.Title.Length == 0 ? "(No title)" : ev.Title, 14.5));
-                else_.Children.Add(line);
-            }
-        }
-
-        _questions = new Grid();
-        foreach (var part in new[] { time, energy, else_ }) _questions.Children.Add(Tile(part, new Thickness(24, 20, 24, 24)));
-
-        var foot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 26, 0, 24) };
-        foot.Children.Add(Accent("Plan my day", "Lay out my day", MakePlan));
-        var no = Quiet("Not today", "Don't plan today", SkipDay);
-        no.Margin = new Thickness(14, 0, 0, 0);
-        foot.Children.Add(no);
-        foreach (var part in new FrameworkElement[] { head, _questions, foot }) MorningHost.Children.Add(part);
+        var ticked = day.Offered.Count(day.Has);
+        AddStep(StepHead(ticked == 0 ? "Nothing picked, that's fine" : ticked == 1 ? "1 thing picked" : $"{ticked} things picked", "How much can you do today?", "Then each thing gets a time."),
+            time, energy, Accent("Lay out my day", "Lay out my day", () => GoToStep(DayStep.Plan)), Quiet("Back", "Back to the tasks", () => GoToStep(DayStep.Tasks)));
     }
 
     private static TextBlock Question(string text)
@@ -410,6 +540,7 @@ public partial class MainWindow
     }
 
     private Grid? _questions;
+    private Button? _onward;
 
     // What arrives one after another when the page opens.
     private IEnumerable<FrameworkElement> MorningTiles() => _day is { Planning: true }
@@ -423,6 +554,7 @@ public partial class MainWindow
         _settingsStore.Save(settings);
         _day = null;
         ShowHome();
+        ShowUndo("Skipped for today. It's at the top right if you change your mind.", null);
     }
 
     // Where the rest of the day is typed in. Enter takes it; Enter with nothing in it goes on.
@@ -524,7 +656,7 @@ public partial class MainWindow
             foot.Children.Add(Quiet("Start 30 min later", "Start 30 minutes later", () => { day.Later += 30; DrawMorning(); }));
         }
         if (day.Again) foot.Children.Add(Quiet("Never mind", "Keep the plan as it was", () => { _day = null; ShowHome(); }));
-        else foot.Children.Add(Quiet("Back", "Back to the questions", () => { day.Planning = false; DrawMorning(arriving: true); }));
+        else foot.Children.Add(Quiet("Back", "Back to time and energy", () => GoToStep(DayStep.Time)));
         plan.Children.Add(foot);
         var card = new ContentControl { Content = plan, Padding = new Thickness(26, 22, 24, 24) };
         Themed(card, StyleProperty, "LeadCard");
@@ -533,7 +665,7 @@ public partial class MainWindow
         _offerCards = PickGroups().ToList();
         if (day.Offered.Count == 0)
             _offerCards.Add(Words("No open tasks, and no video has a next step. Type what you want to do.", 14.5, "MutedTextBrush", margin: new Thickness(2, 0, 0, 12)));
-        var more = SaidBox("Add something else", "Add something else to today", whenEmpty: null);
+        var more = SaidBox("Add a task, or \"gym at 6\"", "Add something else to today", whenEmpty: null);
         more.Margin = new Thickness(0, 0, 0, TileGap);
         _offerHead = more;
         _offerColumns = new Grid();
@@ -563,7 +695,7 @@ public partial class MainWindow
                 while (LayOutDraft().Left.Count > 0 && day.Plan.Where(p => p.Minutes > 15).MaxBy(p => p.Minutes) is { } longest) longest.Minutes -= 15;
                 DrawMorning();
             }, "AccentBrush"));
-        ways.Children.Add(Quiet(left.Count == 1 ? "Take it out" : "Take them out", "Take out what doesn't fit", () => { day.Plan.RemoveAll(left.Contains); DrawMorning(); }, "AccentBrush"));
+        ways.Children.Add(Quiet(left.Count == 1 ? "Take it out" : "Take them out", "Take out what doesn't fit", () => { foreach (var pick in left) day.Set(pick, false); DrawMorning(); }, "AccentBrush"));
         words.Children.Add(ways);
         var strip = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(14, 10, 14, 7), Margin = new Thickness(0, 12, 0, 0), Child = words };
         Themed(strip, Border.BorderBrushProperty, "HazardBrush");
@@ -577,23 +709,24 @@ public partial class MainWindow
     private int _offerShape;
     private Controls.SlidePanel? _morningRows;
 
-    // The questions three across, in the middle of the page; the plan beside its choices, which fill as many
+    // The first steps two across, in the middle of the page; the plan beside its choices, which fill as many
     // columns as there's room for. On an upright monitor it all goes under each other.
     private void FitMorning()
     {
         var width = MorningPanel.ActualWidth;
         if (_day == null || width <= 0) return;
+        FitSteps();
         MorningHost.VerticalAlignment = _day.Planning ? VerticalAlignment.Top : VerticalAlignment.Center;
         if (!_day.Planning)
         {
             if (_questions == null) return;
-            var across = width >= 1000;
-            Split(_questions, across ? 3 : 1);
-            for (var i = 0; i < 3; i++)
+            var across = width >= 760;
+            Split(_questions, across ? 2 : 1);
+            for (var i = 0; i < 2; i++)
             {
                 var tile = (FrameworkElement)_questions.Children[i];
                 Place(tile, row: across ? 0 : i, column: across ? i : 0, span: 1);
-                tile.Margin = new Thickness(0, 0, across && i < 2 ? TileGap : 0, across || i == 2 ? 0 : TileGap);
+                tile.Margin = new Thickness(0, 0, across && i == 0 ? TileGap : 0, across || i == 1 ? 0 : TileGap);
             }
             return;
         }
@@ -716,7 +849,7 @@ public partial class MainWindow
             (day.Plan[at - 1], day.Plan[at]) = (day.Plan[at], day.Plan[at - 1]);
             DrawMorning();
         }, at > 0));
-        controls.Children.Add(Small("✕", "Take out " + pick.Text, "Not today", () => { day.Plan.Remove(pick); DrawMorning(); }));
+        controls.Children.Add(Small("✕", "Take out " + pick.Text, "Not today", () => { day.Set(pick, false); DrawMorning(); }));
         return Slot(RowFace(RowGrid(slot.Start, HexBrush(PickColor(pick)), pick.Text, string.Join("  ·  ", new[] { pick.Project?.Name ?? (pick.Typed ? null : PickGroup(pick)), pick.Why }.Where(t => !string.IsNullOrEmpty(t))), fixedThing: false), controls), slot, pick);
     }
 
@@ -739,7 +872,7 @@ public partial class MainWindow
 
     private static string PickGroup(Pick pick) => pick.Task == null ? "Added today" : pick.Task.ProjectName is { Length: > 0 } list ? list : GroupLabel(GoogleGoalsSync.GroupOf(pick.Task));
 
-    private const string AllVideos = "\n"; // no video is called that
+    private const string AllVideos = "\n", AllPicks = "\n\n"; // no video is called that
 
     // The videos that have something to do, the one to put first on top, then the lists that aren't videos.
     private IEnumerable<FrameworkElement> PickGroups()
@@ -797,18 +930,19 @@ public partial class MainWindow
         return card;
     }
 
-    private CheckBox PickRow(Pick pick)
+    private CheckBox PickRow(Pick pick, bool sayWhere = false)
     {
         var day = _day!;
         var words = new StackPanel { Margin = new Thickness(4, 0, 0, 0) };
         words.Children.Add(Words(pick.Text, 14.5));
-        if (pick.Why != null && !pick.Typed) words.Children.Add(Words(pick.Why, 13, pick.Late ? "DangerBrush" : "MutedTextBrush"));
-        var box = new CheckBox { Content = words, IsChecked = day.Plan.Contains(pick), Margin = new Thickness(2, 5, 0, 5), VerticalContentAlignment = VerticalAlignment.Top };
+        var under = string.Join("  ·  ", new[] { sayWhere ? pick.Project?.Name ?? PickGroup(pick) : null, pick.Typed ? null : pick.Why }.OfType<string>());
+        if (under.Length > 0) words.Children.Add(Words(under, 13, pick.Late ? "DangerBrush" : "MutedTextBrush"));
+        var box = new CheckBox { Content = words, IsChecked = day.Has(pick), Margin = new Thickness(2, 5, 0, 5), VerticalContentAlignment = VerticalAlignment.Top };
         AutomationProperties.SetName(box, "Today: " + pick.Text);
         box.Click += (_, _) =>
         {
-            if (!day.Plan.Remove(pick)) day.Plan.Add(pick);
-            DrawMorning();
+            day.Set(pick, !day.Has(pick));
+            if (day.Planning) DrawMorning(); // the day shifts around it
         };
         return box;
     }

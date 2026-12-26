@@ -92,6 +92,12 @@ public static class Motion
         else Hold(element, y);
     }
 
+    // An arrow leaning the way it goes.
+    public static void Nudge(FrameworkElement element, double x)
+    {
+        if (On) Shift(element)?.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, TimeSpan.FromMilliseconds(Short)) { EasingFunction = Out });
+    }
+
     // Where it's drawn right now, apart from where it's laid out: part of a slide that's still going.
     public static Vector Offset(FrameworkElement element) => element.RenderTransform is TranslateTransform t ? new Vector(t.X, t.Y) : default;
 

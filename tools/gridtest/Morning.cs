@@ -89,6 +89,10 @@ static class Morning
         var most = MorningPlan.Choose(Offer(Energy.Low), 480, Energy.Low);
         Check(most.Count == 3, "a slow day never gets more than three");
         Check(MorningPlan.Choose(Offer(Energy.High), 30, Energy.High).Single() is { Text: "Reply to the sponsor", Minutes: 30 }, "half an hour gets one thing");
+        var ticked = Offer(Energy.Low);
+        ticked.Last(p => p.Text != "Organize socks").Picked = true;
+        var with = MorningPlan.Choose(ticked, 30, Energy.Low);
+        Check(with.Any(p => p.Picked), "what was ticked by hand is in, however little time there is");
         tasks[3].Due = null;
         Check(MorningPlan.Choose(Offer(Energy.High), 45, Energy.High)[0] is { Text: "Editing: Sound", Minutes: 45 }, "a long sitting is cut to the time there is");
         MyDay.Add(tasks[1], "2026-12-25");

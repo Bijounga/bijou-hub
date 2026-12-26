@@ -29,14 +29,12 @@ public partial class MainWindow : Window
     private readonly BlockWatcher _blockWatcher = new();
     private readonly KeybindStore _keybindStore = new();
     private readonly AppSettingsStore _settingsStore = new();
-    private readonly QuickLaunchStore _quickLaunchStore = new();
     private readonly DispatcherTimer _tickTimer;
     private readonly DispatcherTimer _blockReminderTimer;
     private readonly Dictionary<string, DockPanel> _pendingBlockRows = new();
     private readonly Dictionary<string, BlockAlertWindow> _pendingAlertWindows = new();
     private List<WorkMode> _modes = new();
     private List<Project> _projects = new();
-    private List<QuickLaunchApp> _quickLaunchApps = new();
     private Project? _detailProject;
 
     private WorkMode? _activeMode;
@@ -153,7 +151,6 @@ public partial class MainWindow : Window
 
         _deckBridge.Start();
 
-        _quickLaunchApps = _quickLaunchStore.Load();
         InitCalendar();
         InitNotesToolbar();
         InitDailyGoals();
@@ -166,7 +163,6 @@ public partial class MainWindow : Window
         InitGoogleTasks();
         InitGoalScopes();
         VersionText.Text = "v" + AppVersion;
-        RefreshQuickLaunchPanel();
         UpdateSyncFolderButtonLabel();
         UpdateStartupButtonLabel();
         InitTray();
@@ -1106,125 +1102,6 @@ public partial class MainWindow : Window
         }
 
         SelectProjectAndShowDetail(project);
-    }
-
-    // ---------- Quick launch ----------
-
-    private bool _quickLaunchIconsAsked;
-
-    private void RefreshQuickLaunchPanel()
-    {
-        QuickLaunchPanel.Children.Clear();
-        LoadQuickLaunchIcons();
-
-        foreach (var app in _quickLaunchApps)
-            QuickLaunchPanel.Children.Add(BuildQuickLaunchTile(app));
-
-        QuickLaunchPanel.Children.Add(BuildAddQuickLaunchTile());
-    }
-
-    // Windows can take its time over an icon (a drive waking up), so it's asked on the side.
-    private void LoadQuickLaunchIcons()
-    {
-        if (_quickLaunchIconsAsked) return;
-        _quickLaunchIconsAsked = true;
-        var apps = _quickLaunchApps.Where(a => a.Icon == null).ToList();
-        if (apps.Count == 0) return;
-        var thread = new Thread(() =>
-        {
-            var icons = apps.Select(a => IconExtractor.GetIcon(a.Path)).ToList();
-            Dispatcher.BeginInvoke(() =>
-            {
-                for (var i = 0; i < apps.Count; i++) apps[i].Icon = icons[i];
-                RefreshQuickLaunchPanel();
-            });
-        }) { IsBackground = true, Name = "Quick Launch icons" };
-        thread.SetApartmentState(ApartmentState.STA); // the shell wants one
-        thread.Start();
-    }
-
-    // An app to open: its icon and its name, at the top of Home.
-    private Button BuildQuickLaunchTile(QuickLaunchApp app)
-    {
-        var name = new TextBlock { Text = app.Name, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 130 };
-        var button = QuickLaunchChip(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children = { new Image { Source = app.Icon, Width = 22, Height = 22, Margin = new Thickness(0, 0, 9, 0) }, name }
-        }, "Open " + app.Name);
-        button.Tag = app;
-        button.Click += QuickLaunchTile_Click;
-
-        var removeItem = new MenuItem { Header = "Remove" };
-        removeItem.Click += (_, _) => RemoveQuickLaunchApp(app);
-        button.ContextMenu = new ContextMenu { Items = { removeItem } };
-        return button;
-    }
-
-    private Button BuildAddQuickLaunchTile()
-    {
-        var plus = new TextBlock { Text = "\uE710", FontSize = 14, Margin = new Thickness(1, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
-        Themed(plus, StyleProperty, "IconGlyph");
-        Themed(plus, TextBlock.ForegroundProperty, "AccentBrush");
-        var words = _quickLaunchApps.Count > 0 ? null : new TextBlock { Text = "Add an app", FontSize = 14, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var inside = new StackPanel { Orientation = Orientation.Horizontal, Children = { plus } };
-        if (words != null) inside.Children.Add(words);
-        var button = QuickLaunchChip(inside, "Add an app to open from here");
-        button.Click += AddQuickLaunchApp_Click;
-        return button;
-    }
-
-    private static Button QuickLaunchChip(FrameworkElement inside, string tip)
-    {
-        var button = new Button { Content = inside, ToolTip = tip, Height = 42, Padding = new Thickness(12, 0, 13, 0), Margin = new Thickness(8, 4, 0, 4), VerticalContentAlignment = VerticalAlignment.Center };
-        Themed(button, StyleProperty, "TileButton");
-        Motion.SetPress(button, true);
-        System.Windows.Automation.AutomationProperties.SetName(button, tip);
-        return button;
-    }
-
-    private void QuickLaunchTile_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: QuickLaunchApp app } button) return;
-        PopAnimate(button);
-
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = app.Path,
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Couldn't launch \"{app.Name}\":\n{ex.Message}", "Quick Launch",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    private void AddQuickLaunchApp_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Executable (*.exe)|*.exe|All files (*.*)|*.*" };
-        if (dlg.ShowDialog() != true) return;
-
-        var app = new QuickLaunchApp
-        {
-            Name = System.IO.Path.GetFileNameWithoutExtension(dlg.FileName),
-            Path = dlg.FileName
-        };
-        app.Icon = IconExtractor.GetIcon(app.Path);
-
-        _quickLaunchApps.Add(app);
-        _quickLaunchStore.Save(_quickLaunchApps);
-        RefreshQuickLaunchPanel();
-    }
-
-    private void RemoveQuickLaunchApp(QuickLaunchApp app)
-    {
-        _quickLaunchApps.Remove(app);
-        _quickLaunchStore.Save(_quickLaunchApps);
-        RefreshQuickLaunchPanel();
     }
 
     private static string FormatSpan(int totalSeconds)
@@ -2319,7 +2196,7 @@ public partial class MainWindow : Window
             ToolTip = $"Launch {mode.Name} and count down from {DurationText.Format(minutes)}"
         };
         System.Windows.Automation.AutomationProperties.SetName(button, $"{DurationText.Format(minutes)} timer");
-        button.SetResourceReference(StyleProperty, "QuickLaunchTileStyle");
+        button.SetResourceReference(StyleProperty, "TimerTileStyle");
         button.Click += async (_, _) => await StartModeTimer(mode, minutes);
 
         var remove = new MenuItem { Header = "Remove timer" };
@@ -2363,7 +2240,7 @@ public partial class MainWindow : Window
             ToolTip = $"Launch {mode.Name}: {plan.FocusMinutes} min focus, {plan.BreakMinutes} min break, " + (plan.Rounds is int n ? $"{n} rounds" : "repeating")
         };
         System.Windows.Automation.AutomationProperties.SetName(button, $"Pomodoro {plan.FocusMinutes} {plan.BreakMinutes}" + (plan.Rounds is int count ? $" x{count}" : ""));
-        button.SetResourceReference(StyleProperty, "QuickLaunchTileStyle");
+        button.SetResourceReference(StyleProperty, "TimerTileStyle");
         button.Click += async (_, _) => await StartModePomodoro(mode, plan);
 
         var remove = new MenuItem { Header = "Remove timer" };

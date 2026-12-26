@@ -181,8 +181,9 @@ public partial class MainWindow
         if (plan.Count == 0) PlanList.Children.Add(PlanNote(over.Count > 1 ? "Nothing else planned today." : "Nothing planned yet."));
         // Something's time went by without it getting done, and it has no other today.
         var slipped = planned && _events.Any(e => e.Start.Date == today && e.End <= now && TaskOf(e) is { Done: false } && !_events.Any(x => x.TaskKey == e.TaskKey && x.End > now));
-        PlanDayText.Text = planned ? "Replan" : "Plan my day";
-        PlanDayButton.ToolTip = planned ? "Lay out the rest of today again, from now" : "Three quick questions, then your day's laid out";
+        PlanDayText.Text = planned ? "Change your plan" : "Plan your day";
+        PlanDayHint.Text = planned ? "Add a task, or move things" : "Tasks, time, done";
+        PlanDayButton.ToolTip = planned ? "The rest of today, laid out again from now" : "Say what has to get done, and each thing gets a time";
         System.Windows.Automation.AutomationProperties.SetName(PlanDayButton, planned ? "Replan the rest of today" : "Plan my day");
         if (slipped)
         {

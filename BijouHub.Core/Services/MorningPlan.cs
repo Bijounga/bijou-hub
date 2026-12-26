@@ -18,6 +18,7 @@ public sealed class Pick
     public int Minutes { get; set; }
     public int Rank { get; init; }    // the lower, the sooner it's suggested
     public bool Mine { get; init; }   // on My Day already: picked, not suggested
+    public bool Picked { get; set; }  // ticked while planning
 }
 
 // A stretch of the day as it's laid out: something from the plan, or something that was on the calendar already.
@@ -111,7 +112,7 @@ public static class MorningPlan
     public static List<Pick> Choose(IReadOnlyList<Pick> candidates, int minutes, Energy energy, int already = 0)
     {
         var most = energy switch { Energy.Low => 3, Energy.High => 6, _ => 5 };
-        var plan = candidates.Where(p => p.Mine || p.Typed).ToList();
+        var plan = candidates.Where(p => p.Mine || p.Typed || p.Picked).ToList();
         // More than there's time for: the long ones get shorter, down to half an hour, from the last one back.
         for (var i = plan.Count - 1; i >= 0; i--)
         {
