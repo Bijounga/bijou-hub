@@ -52,8 +52,8 @@ public partial class MainWindow
         else
         {
             list.Children.Add(TrayNote(open.Count == 0 ? "Every task has its time." : "Drag one onto the day, or click it for the next free hour."));
-            AddTraySection(list, today ? "MY DAY" : "DUE THIS DAY", first, first.Count);
-            AddTraySection(list, first.Count > 0 ? "EVERYTHING ELSE" : "YOUR TASKS", rest, TrayShown);
+            AddTraySection(list, today ? "My Day" : "Due this day", first, first.Count);
+            AddTraySection(list, first.Count > 0 ? "Everything else" : "Your tasks", rest, TrayShown);
         }
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list };
         System.Windows.Automation.AutomationProperties.SetAutomationId(scroll, "TaskTray");
@@ -63,7 +63,7 @@ public partial class MainWindow
     private void AddTraySection(StackPanel list, string title, List<DailyGoal> goals, int shown)
     {
         if (goals.Count == 0) return;
-        var heading = new TextBlock { Text = title, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, list.Children.Count > 1 ? 14 : 0, 0, 6) };
+        var heading = new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, list.Children.Count > 1 ? 14 : 0, 0, 6) };
         Themed(heading, TextBlock.ForegroundProperty, "MutedTextBrush");
         list.Children.Add(heading);
         foreach (var goal in goals.Take(shown)) list.Children.Add(TrayCard(goal));
@@ -80,7 +80,7 @@ public partial class MainWindow
 
     private static TextBlock TrayNote(string text)
     {
-        var note = new TextBlock { Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 14) };
+        var note = new TextBlock { Text = text, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 14) };
         Themed(note, TextBlock.ForegroundProperty, "MutedTextBrush");
         return note;
     }
@@ -89,13 +89,13 @@ public partial class MainWindow
     private Button TrayCard(DailyGoal goal)
     {
         var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = HexBrush(BlockColor(goal)), Margin = new Thickness(0, 5, 9, 0), VerticalAlignment = VerticalAlignment.Top };
-        var title = new TextBlock { Text = goal.Text, FontSize = 13, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 54 };
+        var title = new TextBlock { Text = goal.Text, FontSize = 14.5, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 54 };
         Themed(title, TextBlock.ForegroundProperty, "TextBrush");
         var words = new StackPanel { Children = { title } };
         var under = string.Join("  ·  ", new[] { goal.ProjectName, BlockMinutes(goal) is var m && m != DayPlanner.DefaultMinutes ? DurationText.Format(m) : null }.Where(t => !string.IsNullOrEmpty(t)));
         if (under.Length > 0)
         {
-            var line = new TextBlock { Text = under, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
+            var line = new TextBlock { Text = under, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
             Themed(line, TextBlock.ForegroundProperty, "MutedTextBrush");
             words.Children.Add(line);
         }

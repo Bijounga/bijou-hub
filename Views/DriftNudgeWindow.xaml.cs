@@ -16,6 +16,7 @@ public partial class DriftNudgeWindow : Window
     public DriftNudgeWindow(string workingOn, string what)
     {
         InitializeComponent();
+        BijouHub.Services.UiScale.Fit(this);
         TitleText.Text = $"Still on {workingOn}?";
         BodyText.Text = $"You've been in {what} for a bit.";
         _autoClose.Tick += (_, _) => { _autoClose.Stop(); Close(); };

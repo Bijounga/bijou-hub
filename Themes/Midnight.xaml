@@ -89,4 +89,8 @@
     <FontFamily x:Key="TimerFont">Segoe UI</FontFamily>
     <FontWeight x:Key="TimerFontWeight">Light</FontWeight>
     <DropShadowEffect x:Key="TimerGlow" x:Shared="False" Color="#4FD1C5" BlurRadius="20" ShadowDepth="0" Opacity="0.45" Direction="270"/>
+    <CornerRadius x:Key="TileRadius">10</CornerRadius>
+    <CornerRadius x:Key="RowRadius">8</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">9</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">7</CornerRadius>
 </ResourceDictionary>

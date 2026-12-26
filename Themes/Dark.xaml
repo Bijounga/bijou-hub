@@ -10,8 +10,8 @@
     <Color x:Key="CardColor">#0C0F10</Color>
     <Color x:Key="CardHoverColor">#121819</Color>
     <Color x:Key="TextColor">#E8F6FA</Color>
-    <Color x:Key="MutedTextColor">#5C7A80</Color>
-    <Color x:Key="FaintTextColor">#3A4C4F</Color>
+    <Color x:Key="MutedTextColor">#86A6AD</Color>
+    <Color x:Key="FaintTextColor">#5F7C82</Color>
     <Color x:Key="BorderColor">#2E3B3D</Color>
     <Color x:Key="SoftBorderColor">#1B2224</Color>
     <Color x:Key="AccentColor">#33E1FF</Color>

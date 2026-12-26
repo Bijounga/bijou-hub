@@ -4,7 +4,7 @@
         MinWidth="420" SizeToContent="WidthAndHeight" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="{DynamicResource BgBrush}">
     <StackPanel Margin="20,18,20,18">
-        <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="13" LineHeight="19" MaxWidth="460" HorizontalAlignment="Left"/>
+        <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="14" LineHeight="19" MaxWidth="460" HorizontalAlignment="Left"/>
         <!-- Cancel on the left; the choices on the right, the last one the strongest. -->
         <DockPanel Margin="0,18,0,0" LastChildFill="False">
             <Button Content="Cancel" MinWidth="80" Padding="12,6" Click="Cancel_Click" IsCancel="True"/>

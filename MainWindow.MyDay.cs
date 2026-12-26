@@ -41,19 +41,8 @@ public partial class MainWindow
             if (on) MyDay.Add(goal, TodayKey);
             else MyDay.Remove(goal, TodayKey);
         });
-        if (on) Dispatcher.BeginInvoke(() => ShowArrival(goal), DispatcherPriority.Loaded);
     }
 
-    // The row that just joined the list slides in, so the eye finds it.
-    private void ShowArrival(DailyGoal goal)
-    {
-        if (HomePanel.Visibility != Visibility.Visible || DailyGoalsList.ItemContainerGenerator.ContainerFromItem(goal) is not ListBoxItem row) return;
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var shift = new TranslateTransform();
-        row.RenderTransform = shift;
-        shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
-        row.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
-    }
 
     // ---------- Pick from your tasks ----------
 
@@ -87,7 +76,7 @@ public partial class MainWindow
         SuggestList.Children.Clear();
         if (all.Count == 0) return;
 
-        var heading = new TextBlock { FontSize = 12 };
+        var heading = new TextBlock { FontSize = 13.5 };
         Themed(heading, TextBlock.ForegroundProperty, "MutedTextBrush");
         heading.Inlines.Add(new Run($"{(open ? "▾" : "▸")}  Pick from your tasks  {all.Count}"));
         if (all.Count(s => s.Why == MyDay.Reason.Overdue) is var late and > 0)
@@ -104,7 +93,7 @@ public partial class MainWindow
             SuggestList.Children.Add(SuggestionRow(suggestion));
         if (inScope.Count == 0)
         {
-            var none = new TextBlock { Text = $"Nothing left in {GroupLabel(_goalScope)}.", FontSize = 12, Margin = new Thickness(8, 4, 0, 6) };
+            var none = new TextBlock { Text = $"Nothing left in {GroupLabel(_goalScope)}.", FontSize = 13.5, Margin = new Thickness(8, 4, 0, 6) };
             Themed(none, TextBlock.ForegroundProperty, "MutedTextBrush");
             SuggestList.Children.Add(none);
         }
@@ -121,13 +110,13 @@ public partial class MainWindow
     private Button SuggestionRow(MyDay.Suggestion suggestion)
     {
         var goal = suggestion.Goal;
-        var plus = new TextBlock { Text = "\uE710", FontSize = 12, Width = 26, HorizontalAlignment = HorizontalAlignment.Left };
+        var plus = new TextBlock { Text = "\uE710", FontSize = 14, Width = 28, HorizontalAlignment = HorizontalAlignment.Left };
         Themed(plus, StyleProperty, "IconGlyph");
         Themed(plus, TextBlock.ForegroundProperty, "AccentBrush");
         DockPanel.SetDock(plus, Dock.Left);
 
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var title = new TextBlock { Text = goal.Text, FontSize = 14, TextWrapping = TextWrapping.Wrap };
+        var title = new TextBlock { Text = goal.Text, FontSize = 15, TextWrapping = TextWrapping.Wrap };
         Themed(title, TextBlock.ForegroundProperty, "TextBrush");
         words.Children.Add(title);
 
@@ -142,7 +131,7 @@ public partial class MainWindow
         var bits = new[] { why, goal.ChipText, goal.PaceText }.Where(t => !string.IsNullOrEmpty(t)).ToList();
         if (bits.Count > 0)
         {
-            var line = new TextBlock { FontSize = 11.5, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            var line = new TextBlock { FontSize = 13, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             Themed(line, TextBlock.ForegroundProperty, "MutedTextBrush");
             for (var i = 0; i < bits.Count; i++)
             {
@@ -154,7 +143,7 @@ public partial class MainWindow
             words.Children.Add(line);
         }
 
-        var row = new Button { Content = new DockPanel { Children = { plus, words } }, ToolTip = "Put it on My Day", ContextMenu = new ContextMenu(), Focusable = true };
+        var row = new Button { Tag = goal, Content = new DockPanel { Children = { plus, words } }, ToolTip = "Put it on My Day", ContextMenu = new ContextMenu(), Focusable = true };
         Themed(row, StyleProperty, "RowButton");
         System.Windows.Automation.AutomationProperties.SetName(row, "Add to My Day: " + goal.Text);
         row.Click += (_, _) =>
@@ -185,7 +174,51 @@ public partial class MainWindow
 
     private void GoalMyDay_Click(object sender, RoutedEventArgs e)
     {
-        if (GoalOf(sender) is { } goal) SetMyDay(goal, !OnMyDay(goal));
+        if (GoalOf(sender) is { } goal) TurnMyDay(goal);
+    }
+
+    // On My Day or off it, by hand. Taken off, it says where the task still is.
+    private void TurnMyDay(DailyGoal goal)
+    {
+        var on = !OnMyDay(goal);
+        SetMyDay(goal, on);
+        if (on) return;
+        var where = goal.ProjectName is { Length: > 0 } project ? project : GoogleMode ? GroupLabel(GoogleGoalsSync.GroupOf(goal)) : "All tasks";
+        ShowUndo($"{(goal.Due == TodayKey ? "Off My Day, still due today" : "Off My Day")}. It's in {where}.", () => SetMyDay(goal, true));
+    }
+
+    // The keyboard on a list of tasks: the arrows go from one to the next, Space ticks it, F2 edits it,
+    // Delete deletes it (with Undo), and the menu key opens what else there is.
+    private void AnswerKeys(ListBox list)
+    {
+        list.PreviewKeyDown += (_, e) =>
+        {
+            if (Keyboard.FocusedElement is not CheckBox { DataContext: DailyGoal goal } box) return;
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            void Go(int by)
+            {
+                var at = list.Items.IndexOf(goal) + by;
+                if (at >= 0 && at < list.Items.Count && list.ItemContainerGenerator.ContainerFromIndex(at) is ListBoxItem row) Within<CheckBox>(row).FirstOrDefault()?.Focus();
+            }
+            switch (key)
+            {
+                case Key.Down: Go(1); break;
+                case Key.Up: Go(-1); break;
+                case Key.F2: goal.IsEditing = true; break;
+                case Key.Delete: DeleteGoal(goal); break;
+                case Key.Apps:
+                case Key.F10 when Keyboard.Modifiers == ModifierKeys.Shift:
+                    if (VisualTreeHelperParentGrid(box) is Grid { ContextMenu: { } menu })
+                    {
+                        BuildGoalMenu(menu, goal);
+                        menu.PlacementTarget = box;
+                        menu.IsOpen = true;
+                    }
+                    break;
+                default: return;
+            }
+            e.Handled = true;
+        };
     }
 
     // A ticked task stays a moment, struck through, before it goes to Completed.
@@ -200,8 +233,17 @@ public partial class MainWindow
 
     // ---------- Starting on something ----------
 
-    // A session on a task, a video or both, with the video's own mode. A task with no video uses the
-    // study mode if it's a Study task, else the mode last started from the timer widget, else the first.
+    // The mode a session on this would use: the video's own. A task with no video uses the study mode if
+    // it's a Study task, else the mode last started from the timer widget, else the first.
+    private WorkMode? ModeFor(DailyGoal? task, Project? project)
+    {
+        project ??= _projects.FirstOrDefault(p => p.Id == task?.ProjectId);
+        if (project != null) return _modes.FirstOrDefault(m => m.Id == project.LinkedModeId);
+        return (task != null && GoogleGoalsSync.GroupOf(task) == "STUDY" ? _modes.FirstOrDefault(m => m.IsStudy) : null)
+            ?? _modes.FirstOrDefault(m => m.Id == _settingsStore.Load().WidgetModeId) ?? _modes.FirstOrDefault();
+    }
+
+    // A session on a task, a video or both.
     private async Task StartOn(DailyGoal? task, Project? project, int? minutes)
     {
         project ??= _projects.FirstOrDefault(p => p.Id == task?.ProjectId);
@@ -211,10 +253,7 @@ public partial class MainWindow
             return;
         }
 
-        var mode = project != null
-            ? _modes.FirstOrDefault(m => m.Id == project.LinkedModeId)
-            : (task != null && GoogleGoalsSync.GroupOf(task) == "STUDY" ? _modes.FirstOrDefault(m => m.IsStudy) : null)
-              ?? _modes.FirstOrDefault(m => m.Id == _settingsStore.Load().WidgetModeId) ?? _modes.FirstOrDefault();
+        var mode = ModeFor(task, project);
         if (project == null && mode == null)
         {
             MessageBox.Show("Make a mode first: a session needs a project or a mode to be about.", "Start", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -226,44 +265,69 @@ public partial class MainWindow
 
     // ---------- Undo ----------
 
-    private Action? _undo;
-    private Action? _undoGone;
-    private DispatcherTimer? _undoTimer;
+    // One thing that was just done: its line at the bottom of the page, and what takes it back.
+    private sealed class Toast
+    {
+        public required FrameworkElement Face;
+        public Action? Undo, Gone;
+        public required DispatcherTimer Left;
+    }
+
+    private readonly List<Toast> _toasts = new();
 
     // Says what was just done, with a few seconds to take it back (or just says it, with no `undo`).
-    // `gone` runs once that chance has passed.
+    // Each has its own seconds, and waits while the pointer's on it. `gone` runs once its chance has passed.
     private void ShowUndo(string what, Action? undo, Action? gone = null)
     {
-        CloseUndo(final: true);
-        _undo = undo;
-        _undoGone = gone;
-        UndoToastText.Text = what;
-        UndoToastButton.Visibility = undo == null ? Visibility.Collapsed : Visibility.Visible;
-        UndoToast.Padding = undo == null ? new Thickness(16, 11, 16, 11) : new Thickness(16, 6, 6, 6);
-        UndoToast.Visibility = Visibility.Visible;
-        UndoToast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
-        if (_undoTimer == null)
+        foreach (var said in _toasts.Where(t => t.Undo == null).ToList()) Close(said, final: true); // only the latest of those
+        var row = new DockPanel();
+        var face = new Border { BorderThickness = new Thickness(1), Padding = undo == null ? new Thickness(18, 12, 18, 12) : new Thickness(18, 7, 8, 7), Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Child = row };
+        Themed(face, Border.BackgroundProperty, "PanelBrush");
+        Themed(face, Border.BorderBrushProperty, "AccentBrush");
+        Themed(face, Border.CornerRadiusProperty, "TileRadius");
+        var toast = new Toast { Face = face, Undo = undo, Gone = gone, Left = new DispatcherTimer { Interval = TimeSpan.FromSeconds(undo == null ? 5 : 7) } };
+        if (undo != null)
         {
-            _undoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) };
-            _undoTimer.Tick += (_, _) => CloseUndo(final: true);
+            var back = Quiet("Undo", _toasts.Any(t => t.Undo != null) ? "Undo: " + what : "Undo", () => { Close(toast, final: false); undo(); }, "AccentBrush");
+            back.Margin = new Thickness(12, 0, 0, 0);
+            DockPanel.SetDock(back, Dock.Right);
+            row.Children.Add(back);
         }
-        _undoTimer.Start();
+        var words = Words(what, 14.5);
+        words.TextWrapping = undo == null ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        words.TextTrimming = TextTrimming.CharacterEllipsis;
+        words.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(words);
+
+        toast.Left.Tick += (_, _) => Close(toast, final: true);
+        face.MouseEnter += (_, _) => toast.Left.Stop();
+        face.MouseLeave += (_, _) => { if (_toasts.Contains(toast)) toast.Left.Start(); };
+        _toasts.Add(toast);
+        UndoToast.Children.Add(face);
+        Motion.Rise(face, 14, Motion.Short);
+        toast.Left.Start();
+    }
+
+    private void Close(Toast toast, bool final)
+    {
+        if (!_toasts.Remove(toast)) return;
+        toast.Left.Stop();
+        UndoToast.Children.Remove(toast.Face);
+        if (final) toast.Gone?.Invoke();
     }
 
     private void CloseUndo(bool final)
     {
-        _undoTimer?.Stop();
-        UndoToast.Visibility = Visibility.Collapsed;
-        var gone = _undoGone;
-        _undo = _undoGone = null;
-        if (final) gone?.Invoke();
+        foreach (var toast in _toasts.ToList()) Close(toast, final);
     }
 
-    private void UndoToast_Click(object sender, RoutedEventArgs e)
+    // Ctrl+Z outside a text box: the last thing that can still be taken back.
+    private bool UndoLast()
     {
-        var undo = _undo;
-        CloseUndo(final: false);
-        undo?.Invoke();
+        if (_toasts.LastOrDefault(t => t.Undo != null) is not { } toast) return false;
+        Close(toast, final: false);
+        toast.Undo!();
+        return true;
     }
 
     // Deletes a task, on Google too once the chance to undo has passed.
@@ -271,6 +335,7 @@ public partial class MainWindow
     {
         var index = _dailyGoals.IndexOf(goal);
         if (index < 0) return;
+        var above = index > 0 ? _dailyGoals[index - 1] : null;
         goal.PropertyChanged -= DailyGoal_PropertyChanged;
         _googlePending++; // a refresh from Google would bring it straight back
         _dailyGoals.Remove(goal);
@@ -279,7 +344,9 @@ public partial class MainWindow
         {
             _googlePending--;
             goal.PropertyChanged += DailyGoal_PropertyChanged;
-            _dailyGoals.Insert(Math.Min(index, _dailyGoals.Count), goal);
+            // Under the task it was under: others can have come and gone since.
+            var back = above != null && _dailyGoals.IndexOf(above) is var at and >= 0 ? at + 1 : index;
+            _dailyGoals.Insert(Math.Min(back, _dailyGoals.Count), goal);
             PinStarredGoals();
             if (GoogleMode && goal.TaskId == null) QueueGoogleCreate(goal);
             UpdateDailyProgress();

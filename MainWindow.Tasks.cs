@@ -28,11 +28,16 @@ public partial class MainWindow
 
     private void InitTasksPage()
     {
+        // What was just done is said clear of the bar tasks are typed into.
+        TasksPanel.IsVisibleChanged += (_, _) => UndoToast.Margin = new Thickness(0, 0, 0, TasksPanel.IsVisible ? 82 : 18);
         _tasksOpen = LiveView(g => !g.Done || g.IsLeaving);
         _tasksDone = LiveView(g => g.Done && !g.IsLeaving);
         TasksOpenList.ItemsSource = _tasksOpen;
         TasksDoneList.ItemsSource = _tasksDone;
         ListReorderBehavior.Enable(TasksOpenList, _dailyGoals);
+        AnswerKeys(TasksOpenList);
+        AnswerKeys(TasksDoneList);
+        InitTaskDetails();
         // The lists' own (disabled) scrollers would swallow the wheel; the page scrolls instead.
         foreach (var list in new[] { TasksOpenList, TasksDoneList })
             list.PreviewMouseWheel += (_, e) =>
@@ -48,6 +53,7 @@ public partial class MainWindow
         var beside = TasksPanel.ActualWidth >= TasksSideBySideAt;
         TasksNavScroll.Visibility = beside ? Visibility.Visible : Visibility.Collapsed;
         TaskListsRow.Visibility = beside ? Visibility.Collapsed : Visibility.Visible;
+        DrawTaskDetails();
     }
 
     // A view of the goals that re-filters itself as goals are ticked, starred, dated or moved.
@@ -92,7 +98,7 @@ public partial class MainWindow
         HideAllPanels();
         ClearSidebarSelection();
         TasksPanel.Visibility = Visibility.Visible;
-        FadeIn(TasksPanel);
+        Motion.RiseAll(TasksPanel.Children.OfType<FrameworkElement>());
         _detailProject = null;
         UpdateNotesPanelVisibility();
         SetNavHighlight();
@@ -103,19 +109,13 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(() => TasksInput.Focus(), System.Windows.Threading.DispatcherPriority.Input);
     }
 
-    // The sidebar's Home / Tasks row for the page that's showing is lit.
-    private void SetNavHighlight()
+    // The highlight on the left slides to the page that's showing, or goes when it's none of them.
+    private void SetNavHighlight() => Dispatcher.BeginInvoke(() =>
     {
-        Light(NavHomeButton, HomePanel.Visibility == Visibility.Visible || MorningPanel.Visibility == Visibility.Visible);
-        Light(NavTasksButton, TasksPanel.Visibility == Visibility.Visible);
-        Light(NavCalendarButton, CalendarPanel.Visibility == Visibility.Visible);
-
-        static void Light(Button button, bool on)
-        {
-            if (on) button.SetResourceReference(BackgroundProperty, "CardHoverBrush");
-            else button.Background = System.Windows.Media.Brushes.Transparent;
-        }
-    }
+        var on = HomePanel.IsVisible || MorningPanel.IsVisible ? NavHomeButton : TasksPanel.IsVisible ? NavTasksButton : CalendarPanel.IsVisible ? NavCalendarButton : null;
+        if (on == null) NavPill.Visibility = Visibility.Collapsed;
+        else Motion.MoveTo(NavPill, on, NavRows, across: false);
+    }, System.Windows.Threading.DispatcherPriority.Loaded);
 
     // The lists on the left: the smart ones, then each category (Editing, Study, Life, ...).
     private IEnumerable<TaskView> TaskViews()
@@ -173,6 +173,7 @@ public partial class MainWindow
             _ when _taskView.Target != null => $"Add a task to {_taskView.Title}",
             _ => "Add a task"
         };
+        DrawTaskDetails();
     }
 
     private void BuildTaskListsNav(List<TaskView> views)
@@ -188,9 +189,10 @@ public partial class MainWindow
             {
                 var header = new TextBlock
                 {
-                    Text = (GoogleMode ? GroupLabel(group!) : "Projects").ToUpperInvariant(),
-                    FontSize = 10,
-                    Margin = new Thickness(10, 16, 0, 4)
+                    Text = GoogleMode ? GroupLabel(group!) : "Projects",
+                    FontSize = 13,
+                    FontWeight = FontWeights.SemiBold,
+                    Margin = new Thickness(12, 18, 0, 5)
                 };
                 header.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
                 TaskListsNav.Children.Add(header);
@@ -259,25 +261,25 @@ public partial class MainWindow
         var selected = view.Key == _taskViewKey;
         var count = _dailyGoals.Count(g => !g.Done && view.Includes(g));
 
-        var glyph = new TextBlock { Text = GlyphFor(view.Key), FontSize = 13, Margin = new Thickness(0, 0, 10, 0) };
+        var glyph = new TextBlock { Text = GlyphFor(view.Key), FontSize = 16, Margin = new Thickness(0, 0, 12, 0) };
         glyph.SetResourceReference(StyleProperty, "IconGlyph");
         glyph.SetResourceReference(TextBlock.ForegroundProperty, selected ? "AccentBrush" : "MutedTextBrush");
-        var name = new TextBlock { Text = view.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new TextBlock { Text = view.Title, FontSize = 14.5, TextTrimming = TextTrimming.CharacterEllipsis };
         if (selected) name.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-        var number = new TextBlock { Text = count > 0 ? count.ToString() : "", FontSize = 11, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var number = new TextBlock { Text = count > 0 ? count.ToString() : "", FontSize = 13, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         number.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
         DockPanel.SetDock(number, Dock.Right);
         DockPanel.SetDock(glyph, Dock.Left);
 
         var row = new Border
         {
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(10, 7, 10, 7),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12, 8, 12, 8),
             Child = new DockPanel { Children = { glyph, number, name } }
         };
         void Paint(bool lit)
         {
-            if (lit) row.SetResourceReference(Border.BackgroundProperty, "CardHoverBrush");
+            if (lit) row.SetResourceReference(Border.BackgroundProperty, selected ? "PickedBrush" : "CardHoverBrush");
             else row.Background = System.Windows.Media.Brushes.Transparent;
         }
         Paint(selected);

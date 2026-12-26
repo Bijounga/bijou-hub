@@ -100,4 +100,8 @@
     <LinearGradientBrush x:Key="PopoutScreenBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0D1024" Offset="0"/><GradientStop Color="#070914" Offset="1"/></LinearGradientBrush>
     <DropShadowEffect x:Key="TimerGlow" x:Shared="False" Color="#7C5CFF" BlurRadius="18" ShadowDepth="0" Opacity="0.7" Direction="270"/>
     <FontFamily x:Key="TimerFont">Consolas</FontFamily>
+    <CornerRadius x:Key="TileRadius">12</CornerRadius>
+    <CornerRadius x:Key="RowRadius">10</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">11</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">9</CornerRadius>
 </ResourceDictionary>

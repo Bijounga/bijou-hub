@@ -23,13 +23,13 @@
 
         <TextBlock x:Name="ProjectNameText" Style="{StaticResource HeadingText}" FontSize="18" Margin="0,0,0,16"/>
 
-        <TextBlock Grid.Row="1" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="MODE FOR THIS SESSION"/></TextBlock>
+        <TextBlock Grid.Row="1" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="Mode for this session"/></TextBlock>
         <ComboBox Grid.Row="2" x:Name="ModeCombo" Margin="0,0,0,16" SelectionChanged="ModeCombo_SelectionChanged"/>
 
-        <TextBlock Grid.Row="3" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="WORKING ON"/></TextBlock>
+        <TextBlock Grid.Row="3" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="Working on"/></TextBlock>
         <ComboBox Grid.Row="4" x:Name="GoalCombo" Margin="0,0,0,16" DisplayMemberPath="Label"/>
 
-        <TextBlock Grid.Row="5" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="TIMER"/></TextBlock>
+        <TextBlock Grid.Row="5" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="Timer"/></TextBlock>
         <StackPanel Grid.Row="6" Orientation="Horizontal" Margin="0,0,0,8">
             <ComboBox x:Name="BudgetCombo" Width="190" SelectionChanged="BudgetCombo_SelectionChanged"/>
             <TextBox x:Name="CustomBudgetBox" Width="110" Margin="8,0,0,0" Visibility="Collapsed"/>
@@ -39,10 +39,10 @@
                   IsEnabled="False" ToolTip="Show time remaining instead of time elapsed (needs a budget above)"/>
 
         <StackPanel Grid.Row="8">
-            <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="MUSIC"/></TextBlock>
+            <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="Music"/></TextBlock>
             <ComboBox x:Name="WorkMusicCombo" Margin="0,0,0,16" AutomationProperties.Name="Music while working"/>
             <StackPanel x:Name="BreakMusicPanel" Visibility="Collapsed">
-                <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="BREAK MUSIC"/></TextBlock>
+                <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="Break music"/></TextBlock>
                 <ComboBox x:Name="BreakMusicCombo" Margin="0,0,0,16" AutomationProperties.Name="Music on breaks"/>
             </StackPanel>
         </StackPanel>

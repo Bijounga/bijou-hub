@@ -17,28 +17,28 @@
                 <Button DockPanel.Dock="Right" Click="Close_Click" Focusable="False" Cursor="Hand" ToolTip="Hide this widget"
                         AutomationProperties.Name="Close timer widget">
                     <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6,2"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                    <TextBlock Text="✕" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
+                    <TextBlock Text="✕" FontSize="13" Foreground="{DynamicResource MutedTextBrush}"/>
                 </Button>
                 <Button DockPanel.Dock="Right" x:Name="TaskbarButton" Click="Taskbar_Click" Focusable="False" Cursor="Hand" AutomationProperties.Name="Hide taskbar">
                     <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6,2"><ContentPresenter/></Border></ControlTemplate></Button.Template>
                     <Path x:Name="TaskbarIcon" Width="14" Height="14" Stretch="Uniform" Data="M2,2.5 H14 V10.5 H2 Z M2,13.5 H14"
                               StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 </Button>
-                <TextBlock x:Name="HeaderText" Text="START WORKING" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"/>
+                <TextBlock x:Name="HeaderText" Text="Start working" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"/>
             </DockPanel>
 
             <!-- Pick a project and go. -->
             <StackPanel x:Name="StartView">
                 <!-- Tasks with a pace: one click starts working on one. -->
                 <StackPanel x:Name="PaceSection" Visibility="Collapsed" Margin="0,0,0,10">
-                    <TextBlock Text="PACE" FontSize="10" Margin="0,0,0,4" Foreground="{DynamicResource MutedTextBrush}"/>
+                    <TextBlock Text="Pace" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource MutedTextBrush}"/>
                     <StackPanel x:Name="PaceList"/>
                 </StackPanel>
-                <TextBlock Text="PROJECT" FontSize="10" Margin="0,0,0,3" Foreground="{DynamicResource MutedTextBrush}"/>
+                <TextBlock Text="Project" FontSize="12" Margin="0,0,0,3" Foreground="{DynamicResource MutedTextBrush}"/>
                 <ComboBox x:Name="ProjectBox" DisplayMemberPath="Name" Margin="0,0,0,8" AutomationProperties.Name="Widget project"/>
-                <TextBlock Text="MODE" FontSize="10" Margin="0,0,0,3" Foreground="{DynamicResource MutedTextBrush}"/>
+                <TextBlock Text="Mode" FontSize="12" Margin="0,0,0,3" Foreground="{DynamicResource MutedTextBrush}"/>
                 <ComboBox x:Name="ModeBox" DisplayMemberPath="Name" Margin="0,0,0,8" AutomationProperties.Name="Widget mode"/>
-                <TextBlock Text="FOR" FontSize="10" Margin="0,0,0,3" Foreground="{DynamicResource MutedTextBrush}"/>
+                <TextBlock Text="For" FontSize="12" Margin="0,0,0,3" Foreground="{DynamicResource MutedTextBrush}"/>
                 <ComboBox x:Name="LengthBox" DisplayMemberPath="Label" Margin="0,0,0,12" AutomationProperties.Name="Widget length"/>
                 <Button x:Name="StartButton" Content="▶  Start" Padding="12,8" Click="Start_Click" Style="{DynamicResource AccentButton}"
                         AutomationProperties.Name="Start timer"/>
@@ -46,7 +46,7 @@
 
             <!-- A session is running: its time, and a way back to the pop-out timer. -->
             <StackPanel x:Name="RunningView" Visibility="Collapsed">
-                <TextBlock x:Name="RunningName" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="RunningName" FontSize="14" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="RunningTime" Text="00:00:00" FontSize="30" Margin="0,2,0,10"
                            FontFamily="{DynamicResource TimerFont}" Foreground="{DynamicResource TimerTextBrush}"/>
                 <StackPanel Orientation="Horizontal">

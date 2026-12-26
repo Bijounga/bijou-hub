@@ -96,4 +96,9 @@
     <FontFamily x:Key="TimerFont">Constantia</FontFamily>
     <FontWeight x:Key="TimerFontWeight">Bold</FontWeight>
     <DropShadowEffect x:Key="TimerGlow" x:Shared="False" Color="#FFA030" BlurRadius="22" ShadowDepth="0" Opacity="0.55" Direction="270"/>
+    <FontFamily x:Key="NumberFont">Palatino Linotype, Georgia</FontFamily>
+    <CornerRadius x:Key="TileRadius">8</CornerRadius>
+    <CornerRadius x:Key="RowRadius">6</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">7</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">5</CornerRadius>
 </ResourceDictionary>

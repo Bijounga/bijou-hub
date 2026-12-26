@@ -17,7 +17,7 @@ namespace BijouHub;
 
 // Your day: what BijouHub opens on when the PC starts. Three quick questions (how long, how much energy, what else is
 // on), then the day laid out with a time for each thing, and under it what each video and list has to offer. Nothing
-// is saved until "Start my day". Services.MorningPlan does the thinking.
+// is saved until "Save plan". Services.MorningPlan does the thinking.
 public partial class MainWindow
 {
     private const int PicksShown = 3;       // of each video or list, before "more"
@@ -52,7 +52,7 @@ public partial class MainWindow
     {
         _openOnDay = _settingsStore.Load().OpenOnMyDay;
         OpenOnDayItem.IsChecked = _openOnDay;
-        MorningPanel.SizeChanged += (_, e) => { if (e.WidthChanged) FitMorning(); };
+        MorningPanel.SizeChanged += (_, _) => FitMorning();
         // Brought back from the tray on a new day. Asked a moment later, so a click that goes to some page isn't overruled.
         IsVisibleChanged += (_, _) =>
         {
@@ -120,7 +120,6 @@ public partial class MainWindow
         HideAllPanels();
         ClearSidebarSelection();
         MorningPanel.Visibility = Visibility.Visible;
-        FadeIn(MorningPanel);
         SetNavHighlight();
         _detailProject = null;
         UpdateNotesPanelVisibility();
@@ -132,7 +131,7 @@ public partial class MainWindow
         _day = new DayDraft { Again = again, Usual = usual };
         _day.Minutes = MorningPlan.Nearest(_dailyTargetMinutes ?? usual?.Minutes ?? 120, LengthsLeft(now));
         if (again) PlanAgain(now);
-        DrawMorning();
+        DrawMorning(arriving: true);
         MorningPanel.ScrollToTop();
     }
 
@@ -215,11 +214,11 @@ public partial class MainWindow
         // Everything's drawn anew, so whoever is on the keyboard is put back where they were.
         var focused = MorningPanel.IsKeyboardFocusWithin && Keyboard.FocusedElement is DependencyObject at ? AutomationProperties.GetName(at) : null;
         MorningHost.Children.Clear();
-        MorningHost.MaxWidth = _day.Planning ? 1180 : 700;
+        MorningHost.MaxWidth = _day.Planning ? 2000 : 1500;
         if (_day.Planning) DrawPlan();
         else DrawQuestions();
         FitMorning();
-        if (arriving) Arrive();
+        if (arriving) Motion.RiseAll(MorningTiles(), step: _day.Planning ? 30 : 60);
         if (!string.IsNullOrEmpty(focused))
             Dispatcher.BeginInvoke(() => Within<Control>(MorningHost).FirstOrDefault(c => c.Focusable && AutomationProperties.GetName(c) == focused)?.Focus(), DispatcherPriority.Loaded);
     }
@@ -252,7 +251,7 @@ public partial class MainWindow
 
     private static TextBlock SmallHeading(string text, Thickness margin = default)
     {
-        var heading = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = margin };
+        var heading = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = margin };
         var prefix = new Run();
         prefix.SetResourceReference(Run.TextProperty, "SectionPrefix");
         heading.Inlines.Add(prefix);
@@ -272,8 +271,9 @@ public partial class MainWindow
 
     private static Button Accent(string text, string name, Action click)
     {
-        var button = new Button { Content = text, FontSize = 15, Padding = new Thickness(26, 12, 26, 12), IsDefault = false };
+        var button = new Button { Content = text, FontSize = 16, Padding = new Thickness(30, 14, 30, 14), IsDefault = false };
         Themed(button, StyleProperty, "AccentButton");
+        Motion.SetPress(button, true);
         AutomationProperties.SetName(button, name);
         button.Click += (_, _) => click();
         return button;
@@ -283,13 +283,20 @@ public partial class MainWindow
     private Button Choice(string text, string? under, bool selected, string name, Action click)
     {
         var words = new StackPanel();
-        words.Children.Add(Words(text, 15, selected ? "AccentBrush" : "TextBrush", selected));
-        if (under != null) words.Children.Add(Words(under, 11.5, "MutedTextBrush", margin: new Thickness(0, 2, 0, 0)));
-        var face = new Border { CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(selected ? 1.5 : 1), Padding = new Thickness(selected ? 15.5 : 16, selected ? 8.5 : 9, selected ? 15.5 : 16, selected ? 8.5 : 9), Child = words };
-        Themed(face, Border.BackgroundProperty, selected ? "CardHoverBrush" : "CardBrush");
-        Themed(face, Border.BorderBrushProperty, selected ? "AccentBrush" : "BorderBrush");
+        words.Children.Add(Words(text, 15.5, selected ? "AccentBrush" : "TextBrush", selected));
+        if (under != null) words.Children.Add(Words(under, 13, "MutedTextBrush", margin: new Thickness(0, 1, 0, 0)));
+        else words.HorizontalAlignment = HorizontalAlignment.Center;
+        var face = new Border { BorderThickness = new Thickness(selected ? 1.5 : 1), Padding = new Thickness(selected ? 15.5 : 16, selected ? 8.5 : 9, selected ? 15.5 : 16, selected ? 8.5 : 9), Child = words };
+        Themed(face, Border.CornerRadiusProperty, "RowRadius");
+        Themed(face, Border.BackgroundProperty, selected ? "PickedBrush" : "SegmentTrackBrush");
         var button = new Button { Content = face, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 8, 8), Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) } };
-        void Edge() => Themed(face, Border.BorderBrushProperty, selected || button.IsMouseOver || button.IsKeyboardFocused ? "AccentBrush" : "BorderBrush");
+        Motion.SetPress(button, true);
+        void Edge()
+        {
+            if (selected || button.IsMouseOver || button.IsKeyboardFocused) Themed(face, Border.BorderBrushProperty, "AccentBrush");
+            else face.BorderBrush = Brushes.Transparent;
+        }
+        Edge();
         button.MouseEnter += (_, _) => Edge();
         button.MouseLeave += (_, _) => Edge();
         button.IsKeyboardFocusedChanged += (_, _) => Edge();
@@ -299,7 +306,21 @@ public partial class MainWindow
         return button;
     }
 
-    private static string PartOfDay(DateTime now) => now.Hour switch { < DayStartsAt => "UP LATE", < 12 => "GOOD MORNING", < 17 => "GOOD AFTERNOON", _ => "GOOD EVENING" };
+    private static string PartOfDay(DateTime now) => now.Hour switch { < DayStartsAt => "Up late", < 12 => "Good morning", < 17 => "Good afternoon", _ => "Good evening" };
+
+    private static ContentControl Tile(UIElement content, Thickness? padding = null)
+    {
+        var tile = new ContentControl { Content = content, Padding = padding ?? new Thickness(22, 18, 22, 20) };
+        Themed(tile, StyleProperty, "TileStyle");
+        return tile;
+    }
+
+    private static TextBlock Number(string text, double size, string brush = "TextBrush")
+    {
+        var number = Words(text, size, brush, strong: true);
+        Themed(number, TextBlock.FontFamilyProperty, "NumberFont");
+        return number;
+    }
 
     // ---------- The questions ----------
 
@@ -307,27 +328,32 @@ public partial class MainWindow
     {
         var day = _day!;
         var now = DateTime.Now;
-        var host = MorningHost.Children;
-        host.Add(Words(PartOfDay(now), 11, "AccentBrush", strong: true, margin: new Thickness(0, 10, 0, 0)));
-        host.Add(Heading(now.ToString("dddd, MMMM d"), 32));
-        host.Add(Words("Three quick questions, then your day's laid out.", 14, "MutedTextBrush", margin: new Thickness(0, 4, 0, 30)));
 
-        host.Add(Words("How long do you want to work?", 17, strong: true, margin: new Thickness(0, 0, 0, 10)));
-        var lengths = new WrapPanel();
+        var head = new StackPanel { Margin = new Thickness(4, 0, 0, 26) };
+        head.Children.Add(Words(PartOfDay(now), 17, "AccentBrush", strong: true));
+        head.Children.Add(Heading(now.ToString("dddd, MMMM d"), 44));
+        head.Children.Add(Words("Three quick questions, then your day's laid out.", 16, "MutedTextBrush", margin: new Thickness(1, 4, 0, 0)));
+
+        // How long: the answer big, the choices under it.
+        var time = new StackPanel { Children = { Question("How long do you want to work?") } };
+        time.Children.Add(Number(DurationText.Format(day.Minutes), 64, "AccentBrush"));
+        time.Children.Add(Words(day.Usual is not { } usual ? "today"
+            : usual.SameWeekday ? $"On a {now:dddd} you usually get about {DurationText.Format(usual.Minutes)} in." : $"You usually get about {DurationText.Format(usual.Minutes)} in.", 14, "MutedTextBrush", margin: new Thickness(2, 0, 0, 16)));
+        var lengths = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, -8, -8) };
         foreach (var minutes in LengthsLeft(now))
             lengths.Children.Add(Choice(DurationText.Format(minutes), null, day.Minutes == minutes, "Work for " + DurationText.Format(minutes), () => { day.Minutes = minutes; DrawMorning(); }));
-        host.Add(lengths);
-        if (day.Usual is { } usual)
-            host.Add(Words(usual.SameWeekday ? $"On a {now:dddd} you usually get about {DurationText.Format(usual.Minutes)} in." : $"You usually get about {DurationText.Format(usual.Minutes)} in.", 12, "MutedTextBrush", margin: new Thickness(2, 0, 0, 0)));
+        time.Children.Add(lengths);
 
-        host.Add(Words("How's your energy?", 17, strong: true, margin: new Thickness(0, 26, 0, 10)));
-        var energies = new UniformGrid { Columns = 3, MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left };
-        foreach (var (energy, what) in new[] { (Energy.Low, "Short sittings, three at most"), (Energy.Normal, "An hour at a time"), (Energy.High, "Long sittings, big stuff") })
-            energies.Children.Add(Choice(energy.ToString(), what, day.Energy == energy, $"{energy} energy", () => { day.Energy = energy; DrawMorning(); }));
-        host.Add(energies);
+        var energy = new StackPanel { Children = { Question("How's your energy?") } };
+        foreach (var (level, what) in new[] { (Energy.Low, "Short sittings, three at most"), (Energy.Normal, "An hour at a time"), (Energy.High, "Long sittings, big stuff") })
+        {
+            var choice = Choice(level.ToString(), what, day.Energy == level, $"{level} energy", () => { day.Energy = level; DrawMorning(); });
+            choice.Margin = new Thickness(0, 0, 0, 8);
+            energy.Children.Add(choice);
+        }
 
-        host.Add(Words("Anything else on today?", 17, strong: true, margin: new Thickness(0, 26, 0, 10)));
-        host.Add(SaidBox("class 2-4pm, gym at 6, call mom", "Anything else on today", whenEmpty: MakePlan));
+        var else_ = new StackPanel { Children = { Question("Anything else on today?") } };
+        else_.Children.Add(SaidBox("class 2-4pm, gym at 6, call mom", "Anything else on today", whenEmpty: MakePlan));
         var chips = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         foreach (var said in day.Said.OrderBy(e => e.Start))
             chips.Children.Add(SaidChip($"{said.Title}  {Clock(said.Start)} to {Clock(said.End)}", said.Title, () => day.Said.Remove(said)));
@@ -346,18 +372,49 @@ public partial class MainWindow
             }, "AccentBrush");
             chips.Children.Add(add);
         }
-        if (chips.Children.Count > 0) host.Add(chips);
+        if (chips.Children.Count > 0) else_.Children.Add(chips);
         var set = _events.Where(e => e.Start.Date == now.Date && e.End > now).OrderBy(e => e.Start).ToList();
         if (set.Count > 0)
-            host.Add(Words("On your calendar already: " + string.Join(", ", set.Select(e => $"{(e.Title.Length == 0 ? "(No title)" : e.Title)} at {Clock(e.Start)}")) + ".", 12, "MutedTextBrush", margin: new Thickness(2, 10, 0, 0)));
+        {
+            else_.Children.Add(Words("On your calendar already", 13, "MutedTextBrush", margin: new Thickness(2, 14, 0, 6)));
+            foreach (var ev in set)
+            {
+                var line = new DockPanel { Margin = new Thickness(2, 3, 0, 3) };
+                var bar = new Border { Width = 5, CornerRadius = new CornerRadius(2.5), Margin = new Thickness(0, 1, 10, 1), Background = HexBrush(ev.Color) };
+                var at = Words(Clock(ev.Start), 14, "MutedTextBrush", margin: new Thickness(10, 0, 0, 0));
+                DockPanel.SetDock(bar, Dock.Left);
+                DockPanel.SetDock(at, Dock.Right);
+                line.Children.Add(bar);
+                line.Children.Add(at);
+                line.Children.Add(Words(ev.Title.Length == 0 ? "(No title)" : ev.Title, 14.5));
+                else_.Children.Add(line);
+            }
+        }
 
-        var foot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 34, 0, 24) };
+        _questions = new Grid();
+        foreach (var part in new[] { time, energy, else_ }) _questions.Children.Add(Tile(part, new Thickness(24, 20, 24, 24)));
+
+        var foot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 26, 0, 24) };
         foot.Children.Add(Accent("Plan my day", "Lay out my day", MakePlan));
         var no = Quiet("Not today", "Don't plan today", SkipDay);
         no.Margin = new Thickness(14, 0, 0, 0);
         foot.Children.Add(no);
-        host.Add(foot);
+        foreach (var part in new FrameworkElement[] { head, _questions, foot }) MorningHost.Children.Add(part);
     }
+
+    private static TextBlock Question(string text)
+    {
+        var question = Heading(text, 19);
+        question.Margin = new Thickness(0, 0, 0, 14);
+        return question;
+    }
+
+    private Grid? _questions;
+
+    // What arrives one after another when the page opens.
+    private IEnumerable<FrameworkElement> MorningTiles() => _day is { Planning: true }
+        ? new[] { _morningPlanSide! }.Concat(_offerCards)
+        : MorningHost.Children.OfType<FrameworkElement>().SelectMany(e => e == _questions ? _questions.Children.OfType<FrameworkElement>() : new[] { e });
 
     private void SkipDay()
     {
@@ -371,10 +428,10 @@ public partial class MainWindow
     // Where the rest of the day is typed in. Enter takes it; Enter with nothing in it goes on.
     private FrameworkElement SaidBox(string hint, string name, Action? whenEmpty)
     {
-        var box = new TextBox { FontSize = 14, Padding = new Thickness(8, 4, 8, 4), VerticalContentAlignment = VerticalAlignment.Center };
+        var box = new TextBox { FontSize = 15, MinHeight = 42, Padding = new Thickness(8, 4, 8, 4), VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(box, name);
         AutomationProperties.SetAutomationId(box, "DaySaidBox");
-        var ghost = Words(hint, 14, "FaintTextBrush", margin: new Thickness(15, 0, 0, 0));
+        var ghost = Words(hint, 15, "MutedTextBrush", margin: new Thickness(15, 0, 0, 0));
         ghost.IsHitTestVisible = false;
         ghost.VerticalAlignment = VerticalAlignment.Center;
         ghost.TextWrapping = TextWrapping.NoWrap;
@@ -410,10 +467,10 @@ public partial class MainWindow
         var gone = Quiet("✕", "Take out " + name, () => { remove(); DrawMorning(); });
         gone.Padding = new Thickness(5, 1, 5, 1);
         gone.Margin = new Thickness(6, 0, 0, 0);
-        var words = Words(text, 13);
+        var words = Words(text, 14);
         words.VerticalAlignment = VerticalAlignment.Center;
-        var chip = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(12, 4, 5, 4), Margin = new Thickness(0, 0, 8, 6), Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { words, gone } } };
-        Themed(chip, Border.BackgroundProperty, "CardBrush");
+        var chip = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(12, 5, 5, 5), Margin = new Thickness(0, 0, 8, 6), Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { words, gone } } };
+        Themed(chip, Border.BackgroundProperty, "SegmentTrackBrush");
         Themed(chip, Border.BorderBrushProperty, "BorderBrush");
         return chip;
     }
@@ -437,27 +494,29 @@ public partial class MainWindow
 
         // The plan.
         var plan = new StackPanel();
-        plan.Children.Add(Words(day.Again ? "THE REST OF YOUR DAY" : "YOUR DAY", 11, "AccentBrush", strong: true));
-        plan.Children.Add(Heading(mine.Count == 0 ? "Nothing in it yet" : $"{DurationText.Format(minutes)} of work, done by {Clock(mine.Max(s => s.End))}", 23));
+        plan.Children.Add(Words(day.Again ? "The rest of your day" : "Your day", 14, "AccentBrush", strong: true));
+        plan.Children.Add(Heading(mine.Count == 0 ? "Nothing in it yet" : $"{DurationText.Format(minutes)} of work, done by {Clock(mine.Max(s => s.End))}", 27));
         var over = minutes - day.Minutes;
         var note = mine.Count == 0 ? "Tick something you want to do, or type it in."
             : !day.Again && over >= 30 ? $"That's {DurationText.Format(over)} more than you said."
             : null;
-        if (note != null) plan.Children.Add(Words(note, 12.5, "MutedTextBrush", margin: new Thickness(0, 3, 0, 0)));
+        if (note != null) plan.Children.Add(Words(note, 14, "MutedTextBrush", margin: new Thickness(0, 3, 0, 0)));
 
-        var list = new StackPanel { Margin = new Thickness(-8, 14, -6, 0) };
+        // The same list as before when only something in it changed, so its rows can slide.
+        var list = _morningRows ??= new Controls.SlidePanel { Margin = new Thickness(-8, 14, -6, 0) };
+        if (list.Parent is Panel was) was.Children.Remove(list);
+        list.Children.Clear();
         // Tasks due at a set time today are on it as they are.
         var timed = _dailyGoals.Where(g => !g.Done && g.DueAt is { } at && at.Date == now.Date && at >= now && !_events.Any(e => e.TaskKey == g.StableKey && e.Start.Date == now.Date)).ToList();
         foreach (var row in slots.Where(s => s.End > now).Select(s => (At: s.Start, Row: (UIElement)DayRow(s)))
                      .Concat(timed.Select(g => (At: g.DueAt!.Value, Row: (UIElement)DueRow(g)))).OrderBy(r => r.At))
             list.Children.Add(row.Row);
         plan.Children.Add(list);
-        if (left.Count > 0)
-            plan.Children.Add(Words($"No room left today for {string.Join(", ", left.Select(p => p.Text))}.", 12.5, "HazardBrush", margin: new Thickness(0, 8, 0, 0)));
+        if (left.Count > 0) plan.Children.Add(NoRoom(left));
 
         var foot = new WrapPanel { Margin = new Thickness(0, 18, 0, 0) };
-        var go = Accent(day.Again ? "Use this plan" : "Start my day", "Start my day", StartDay);
-        go.Margin = new Thickness(0, 0, 10, 0);
+        var go = Accent("Save plan", "Save plan", StartDay);
+        go.Margin = new Thickness(0, 0, 12, 0);
         foot.Children.Add(go);
         if (mine.Count > 0)
         {
@@ -465,77 +524,134 @@ public partial class MainWindow
             foot.Children.Add(Quiet("Start 30 min later", "Start 30 minutes later", () => { day.Later += 30; DrawMorning(); }));
         }
         if (day.Again) foot.Children.Add(Quiet("Never mind", "Keep the plan as it was", () => { _day = null; ShowHome(); }));
-        else foot.Children.Add(Quiet("Back", "Back to the questions", () => { day.Planning = false; DrawMorning(); }));
+        else foot.Children.Add(Quiet("Back", "Back to the questions", () => { day.Planning = false; DrawMorning(arriving: true); }));
         plan.Children.Add(foot);
-        var card = new ContentControl { Content = plan, Padding = new Thickness(22, 20, 20, 20) };
+        var card = new ContentControl { Content = plan, Padding = new Thickness(26, 22, 24, 24) };
         Themed(card, StyleProperty, "LeadCard");
 
         // What there is to choose from.
-        var offers = new StackPanel();
-        offers.Children.Add(SmallHeading("PICK FROM", new Thickness(2, 0, 0, 10)));
-        foreach (var group in PickGroups()) offers.Children.Add(group);
+        _offerCards = PickGroups().ToList();
         if (day.Offered.Count == 0)
-            offers.Children.Add(Words("No open tasks, and no video has a next step. Type what you want to do.", 13, "MutedTextBrush", margin: new Thickness(2, 0, 0, 12)));
+            _offerCards.Add(Words("No open tasks, and no video has a next step. Type what you want to do.", 14.5, "MutedTextBrush", margin: new Thickness(2, 0, 0, 12)));
         var more = SaidBox("Add something else", "Add something else to today", whenEmpty: null);
-        more.Margin = new Thickness(0, 4, 0, 16);
-        offers.Children.Add(more);
+        more.Margin = new Thickness(0, 0, 0, TileGap);
+        _offerHead = more;
+        _offerColumns = new Grid();
+        _offerShape = 0;
 
         _morningPlanSide = card;
-        _morningOfferSide = offers;
-        var grid = new Grid { Margin = new Thickness(0, 6, 0, 10) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.25, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _morningOfferSide = new StackPanel { Children = { more, _offerColumns } };
+        var grid = new Grid { Margin = new Thickness(0, 4, 0, 10) };
+        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(TileGap + 4), new GridLength(1.25, GridUnitType.Star) }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        for (var i = 0; i < 2; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.Children.Add(card);
-        grid.Children.Add(offers);
+        grid.Children.Add(_morningOfferSide);
         MorningHost.Children.Add(grid);
-        _morningRows = list;
     }
 
-    private FrameworkElement? _morningPlanSide, _morningOfferSide;
-    private StackPanel? _morningRows;
+    // Things that don't fit before midnight: said before the plan is saved, with a way out.
+    private FrameworkElement NoRoom(List<Pick> left)
+    {
+        var day = _day!;
+        var words = new StackPanel();
+        words.Children.Add(Words(left.Count == 1 ? $"No time left today for {left[0].Text}" : $"No time left today for {left.Count} tasks: {string.Join(", ", left.Select(p => p.Text))}", 14.5, strong: true));
+        words.Children.Add(Words(left.Count == 1 ? "Saved like this, it's on My Day without a time." : "Saved like this, they're on My Day without a time.", 13, "MutedTextBrush"));
+        var ways = new WrapPanel { Margin = new Thickness(-8, 5, 0, 0) };
+        if (day.Plan.Any(p => p.Minutes > 15))
+            ways.Children.Add(Quiet("Make the others shorter", "Make the others shorter", () =>
+            {
+                while (LayOutDraft().Left.Count > 0 && day.Plan.Where(p => p.Minutes > 15).MaxBy(p => p.Minutes) is { } longest) longest.Minutes -= 15;
+                DrawMorning();
+            }, "AccentBrush"));
+        ways.Children.Add(Quiet(left.Count == 1 ? "Take it out" : "Take them out", "Take out what doesn't fit", () => { day.Plan.RemoveAll(left.Contains); DrawMorning(); }, "AccentBrush"));
+        words.Children.Add(ways);
+        var strip = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(14, 10, 14, 7), Margin = new Thickness(0, 12, 0, 0), Child = words };
+        Themed(strip, Border.BorderBrushProperty, "HazardBrush");
+        Themed(strip, Border.CornerRadiusProperty, "RowRadius");
+        return strip;
+    }
 
-    // Side by side where there's room; on an upright monitor the choices go under the day.
+    private FrameworkElement? _morningPlanSide, _morningOfferSide, _offerHead;
+    private List<FrameworkElement> _offerCards = new();
+    private Grid? _offerColumns;
+    private int _offerShape;
+    private Controls.SlidePanel? _morningRows;
+
+    // The questions three across, in the middle of the page; the plan beside its choices, which fill as many
+    // columns as there's room for. On an upright monitor it all goes under each other.
     private void FitMorning()
     {
-        if (_day is not { Planning: true } || _morningPlanSide == null || _morningOfferSide == null) return;
-        var beside = MorningPanel.ActualWidth >= PlanBesideAt;
+        var width = MorningPanel.ActualWidth;
+        if (_day == null || width <= 0) return;
+        MorningHost.VerticalAlignment = _day.Planning ? VerticalAlignment.Top : VerticalAlignment.Center;
+        if (!_day.Planning)
+        {
+            if (_questions == null) return;
+            var across = width >= 1000;
+            Split(_questions, across ? 3 : 1);
+            for (var i = 0; i < 3; i++)
+            {
+                var tile = (FrameworkElement)_questions.Children[i];
+                Place(tile, row: across ? 0 : i, column: across ? i : 0, span: 1);
+                tile.Margin = new Thickness(0, 0, across && i < 2 ? TileGap : 0, across || i == 2 ? 0 : TileGap);
+            }
+            return;
+        }
+        if (_morningPlanSide == null || _morningOfferSide == null || _offerColumns == null) return;
+        var beside = width >= PlanBesideAt;
         Place(_morningPlanSide, row: 0, column: 0, span: beside ? 1 : 3);
         Place(_morningOfferSide, row: beside ? 0 : 1, column: beside ? 2 : 0, span: beside ? 1 : 3);
         _morningPlanSide.VerticalAlignment = VerticalAlignment.Top;
-        _morningOfferSide.Margin = new Thickness(0, beside ? 6 : 26, 0, 0);
+        var share = width < 1150 ? 0.68 : width < 1500 ? 0.95 : 1.25; // what the choices get for each part of the plan
+        if (_morningPlanSide.Parent is Grid halves) halves.ColumnDefinitions[2].Width = new GridLength(share, GridUnitType.Star);
+        _morningOfferSide.Margin = new Thickness(0, beside ? 0 : TileGap, 0, 0);
+
+        var room = beside ? width * share / (1 + share) : width;
+        var columns = Math.Clamp((int)(room / 330), 1, 4);
+        if (columns == _offerShape) return;
+        _offerShape = columns;
+        foreach (var old in _offerColumns.Children.OfType<StackPanel>()) old.Children.Clear();
+        _offerColumns.Children.Clear();
+        Split(_offerColumns, columns);
+        var stacks = Enumerable.Range(0, columns).Select(i => new StackPanel { Margin = new Thickness(0, 0, i < columns - 1 ? TileGap : 0, 0) }).ToList();
+        for (var i = 0; i < columns; i++)
+        {
+            Grid.SetColumn(stacks[i], i);
+            _offerColumns.Children.Add(stacks[i]);
+        }
+        // Each card goes under the shortest column so far.
+        var tall = new double[columns];
+        foreach (var card in _offerCards)
+        {
+            card.Measure(new Size(room / columns - TileGap, double.PositiveInfinity));
+            var shortest = Array.IndexOf(tall, tall.Min());
+            stacks[shortest].Children.Add(card);
+            tall[shortest] += card.DesiredSize.Height;
+        }
     }
 
-    // The day falls into place, one thing after another.
-    private void Arrive()
+    private static void Split(Grid grid, int columns)
     {
-        if (_morningRows == null || !SystemParameters.ClientAreaAnimation) return;
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        for (var i = 0; i < _morningRows.Children.Count; i++)
-        {
-            var row = (FrameworkElement)_morningRows.Children[i];
-            var shift = new TranslateTransform();
-            row.RenderTransform = shift;
-            var wait = TimeSpan.FromMilliseconds(120 + 55 * Math.Min(i, 10));
-            shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(320)) { BeginTime = wait, EasingFunction = ease });
-            row.Opacity = 0;
-            row.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)) { BeginTime = wait, EasingFunction = ease });
-        }
+        if (grid.ColumnDefinitions.Count == columns) return;
+        grid.ColumnDefinitions.Clear();
+        grid.RowDefinitions.Clear();
+        for (var i = 0; i < columns; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (columns == 1) for (var i = 0; i < 3; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
     }
 
     private Grid RowGrid(DateTime at, Brush? color, string title, string? under, bool fixedThing)
     {
-        var grid = new Grid { Margin = new Thickness(0) };
-        foreach (var width in new[] { new GridLength(76), new GridLength(18), new GridLength(1, GridUnitType.Star), GridLength.Auto }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        var time = Words(Clock(at), 13, fixedThing ? "MutedTextBrush" : "AccentBrush", strong: !fixedThing, margin: new Thickness(0, 1, 0, 0));
-        var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 7, 0, 0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
-        if (color != null) dot.Fill = color;
-        else Themed(dot, Shape.FillProperty, "HazardBrush");
+        var grid = new Grid();
+        foreach (var width in new[] { new GridLength(80), new GridLength(18), new GridLength(1, GridUnitType.Star), GridLength.Auto }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        var time = Words(Clock(at), 14.5, fixedThing ? "MutedTextBrush" : "AccentBrush", strong: !fixedThing);
+        time.VerticalAlignment = VerticalAlignment.Center;
+        time.TextWrapping = TextWrapping.NoWrap;
+        var dot = new Border { Width = 5, CornerRadius = new CornerRadius(2.5), HorizontalAlignment = HorizontalAlignment.Left };
+        if (color != null) dot.Background = color;
+        else Themed(dot, Border.BackgroundProperty, "HazardBrush");
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(Words(title, 15, fixedThing ? "MutedTextBrush" : "TextBrush"));
-        if (!string.IsNullOrEmpty(under)) words.Children.Add(Words(under, 12, "MutedTextBrush", margin: new Thickness(0, 1, 0, 0)));
+        words.Children.Add(Words(title, 15.5, fixedThing ? "MutedTextBrush" : "TextBrush"));
+        if (!string.IsNullOrEmpty(under)) words.Children.Add(Words(under, 13, "MutedTextBrush", margin: new Thickness(0, 1, 0, 0)));
         Grid.SetColumn(dot, 1);
         Grid.SetColumn(words, 2);
         foreach (var part in new UIElement[] { time, dot, words }) grid.Children.Add(part);
@@ -544,7 +660,8 @@ public partial class MainWindow
 
     private static Border RowFace(Grid content, FrameworkElement? controls)
     {
-        var face = new Border { CornerRadius = new CornerRadius(7), Padding = new Thickness(8, 8, 6, 8), Background = Brushes.Transparent, Child = content };
+        var face = new Border { Padding = new Thickness(10, 7, 6, 7), Background = Brushes.Transparent, Child = content };
+        Themed(face, Border.CornerRadiusProperty, "RowRadius");
         if (controls == null) return face;
         Grid.SetColumn(controls, 3);
         content.Children.Add(controls);
@@ -565,7 +682,8 @@ public partial class MainWindow
     private static Button Small(string text, string name, string tip, Action click, bool enabled = true)
     {
         var button = Quiet(text, name, click);
-        button.Padding = new Thickness(7, 3, 7, 3);
+        button.FontSize = 15;
+        button.Padding = new Thickness(8, 4, 8, 4);
         button.ToolTip = tip;
         button.IsEnabled = enabled;
         return button;
@@ -580,13 +698,13 @@ public partial class MainWindow
             var title = ev.Title.Length == 0 ? "(No title)" : ev.Title;
             var length = ActivityCalendar.Duration((int)(slot.End - slot.Start).TotalSeconds);
             var row = RowGrid(slot.Start, HexBrush(ev.Color), title, day.Said.Contains(ev) ? length : $"{length}  ·  on your calendar", fixedThing: ev.TaskKey == null);
-            return RowFace(row, day.Said.Contains(ev) ? Small("✕", "Take out " + title, "Take it out", () => { day.Said.Remove(ev); DrawMorning(); }) : null);
+            return Slot(RowFace(row, day.Said.Contains(ev) ? Small("✕", "Take out " + title, "Take it out", () => { day.Said.Remove(ev); DrawMorning(); }) : null), slot, ev.Id);
         }
 
         var at = day.Plan.IndexOf(pick);
         var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         controls.Children.Add(Small("−", "Shorter: " + pick.Text, "15 minutes less", () => { pick.Minutes -= 15; DrawMorning(); }, pick.Minutes > 15));
-        var time = Words(DurationText.Format(pick.Minutes), 12.5, margin: new Thickness(1, 0, 1, 0));
+        var time = Words(DurationText.Format(pick.Minutes), 14, margin: new Thickness(1, 0, 1, 0));
         time.VerticalAlignment = VerticalAlignment.Center;
         time.TextAlignment = TextAlignment.Center;
         time.MinWidth = 46;
@@ -599,10 +717,23 @@ public partial class MainWindow
             DrawMorning();
         }, at > 0));
         controls.Children.Add(Small("✕", "Take out " + pick.Text, "Not today", () => { day.Plan.Remove(pick); DrawMorning(); }));
-        return RowFace(RowGrid(slot.Start, HexBrush(PickColor(pick)), pick.Text, string.Join("  ·  ", new[] { pick.Project?.Name ?? (pick.Typed ? null : PickGroup(pick)), pick.Why }.Where(t => !string.IsNullOrEmpty(t))), fixedThing: false), controls);
+        return Slot(RowFace(RowGrid(slot.Start, HexBrush(PickColor(pick)), pick.Text, string.Join("  ·  ", new[] { pick.Project?.Name ?? (pick.Typed ? null : PickGroup(pick)), pick.Why }.Where(t => !string.IsNullOrEmpty(t))), fixedThing: false), controls), slot, pick);
     }
 
-    private Border DueRow(DailyGoal goal) => RowFace(RowGrid(goal.DueAt!.Value, null, goal.Text, "Due then", fixedThing: true), null);
+    // A longer thing takes a little more of the page. Its key lets it slide when the day shifts around it.
+    private static Border Slot(Border row, PlanSlot slot, object key)
+    {
+        row.MinHeight = Math.Min(96, 46 + (slot.End - slot.Start).TotalMinutes * 0.2);
+        row.Tag = key;
+        return row;
+    }
+
+    private Border DueRow(DailyGoal goal)
+    {
+        var row = RowFace(RowGrid(goal.DueAt!.Value, null, goal.Text, "Due then", fixedThing: true), null);
+        row.Tag = goal;
+        return row;
+    }
 
     private string PickColor(Pick pick) => pick.Project?.ChannelColor ?? (pick.Task != null ? BlockColor(pick.Task) : EventPalette.Colors[0]);
 
@@ -630,31 +761,26 @@ public partial class MainWindow
             var rest = videos.Count - shown.Count;
             var more = Quiet(rest == 1 ? "1 more video" : $"{rest} more videos", "Show the other videos", () => { day.Opened.Add(AllVideos); DrawMorning(); });
             more.HorizontalAlignment = HorizontalAlignment.Left;
-            more.Margin = new Thickness(6, -2, 0, 10);
+            more.Margin = new Thickness(6, -6, 0, 12);
             yield return more;
         }
         foreach (var list in day.Offered.Where(p => p.Project == null && !p.Typed).GroupBy(PickGroup))
             yield return PickGroupCard(list.Key, null, null, list.ToList());
     }
 
-    private Border PickGroupCard(string name, string? color, string? detail, List<Pick> picks)
+    private FrameworkElement PickGroupCard(string name, string? color, string? detail, List<Pick> picks)
     {
         var day = _day!;
         var head = new DockPanel { Margin = new Thickness(2, 0, 2, 6) };
         if (HexBrush(color) is { } brush)
         {
-            var dot = new Ellipse { Width = 9, Height = 9, Fill = brush, Margin = new Thickness(0, 1, 9, 0), VerticalAlignment = VerticalAlignment.Center };
+            var dot = new Ellipse { Width = 9, Height = 9, Fill = brush, Margin = new Thickness(0, 7, 9, 0), VerticalAlignment = VerticalAlignment.Top };
             DockPanel.SetDock(dot, Dock.Left);
             head.Children.Add(dot);
         }
-        if (!string.IsNullOrEmpty(detail))
-        {
-            var right = Words(detail, 11.5, "MutedTextBrush", margin: new Thickness(10, 0, 0, 0));
-            right.VerticalAlignment = VerticalAlignment.Center;
-            DockPanel.SetDock(right, Dock.Right);
-            head.Children.Add(right);
-        }
-        head.Children.Add(Words(name, 14, strong: true));
+        var titles = new StackPanel { Children = { Heading(name, 16) } };
+        if (!string.IsNullOrEmpty(detail)) titles.Children.Add(Words(detail, 13, "MutedTextBrush", margin: new Thickness(0, 1, 0, 0)));
+        head.Children.Add(titles);
 
         var body = new StackPanel { Children = { head } };
         var shown = day.Opened.Contains(name) ? picks : picks.Where((p, i) => i < PicksShown || day.Plan.Contains(p)).ToList();
@@ -666,10 +792,8 @@ public partial class MainWindow
             more.Margin = new Thickness(22, 0, 0, 0);
             body.Children.Add(more);
         }
-        var card = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(12, 11, 12, 8), Margin = new Thickness(0, 0, 0, 10), Child = body };
-        Themed(card, Border.BackgroundProperty, "CardBrush");
-        Themed(card, Border.BorderBrushProperty, "BorderBrush");
-        Themed(card, Border.CornerRadiusProperty, "CornerRadiusBase");
+        var card = Tile(body, new Thickness(16, 13, 16, 11));
+        card.Margin = new Thickness(0, 0, 0, TileGap);
         return card;
     }
 
@@ -677,9 +801,9 @@ public partial class MainWindow
     {
         var day = _day!;
         var words = new StackPanel { Margin = new Thickness(4, 0, 0, 0) };
-        words.Children.Add(Words(pick.Text, 13.5));
-        if (pick.Why != null && !pick.Typed) words.Children.Add(Words(pick.Why, 11.5, pick.Late ? "DangerBrush" : "MutedTextBrush"));
-        var box = new CheckBox { Content = words, IsChecked = day.Plan.Contains(pick), Margin = new Thickness(2, 4, 0, 4), VerticalContentAlignment = VerticalAlignment.Top };
+        words.Children.Add(Words(pick.Text, 14.5));
+        if (pick.Why != null && !pick.Typed) words.Children.Add(Words(pick.Why, 13, pick.Late ? "DangerBrush" : "MutedTextBrush"));
+        var box = new CheckBox { Content = words, IsChecked = day.Plan.Contains(pick), Margin = new Thickness(2, 5, 0, 5), VerticalContentAlignment = VerticalAlignment.Top };
         AutomationProperties.SetName(box, "Today: " + pick.Text);
         box.Click += (_, _) =>
         {

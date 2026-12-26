@@ -104,4 +104,10 @@
     <LinearGradientBrush x:Key="PopoutScreenBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0F3A7A" Offset="0"/><GradientStop Color="#07204A" Offset="1"/></LinearGradientBrush>
     <DropShadowEffect x:Key="TimerGlow" x:Shared="False" Color="#8CF04A" BlurRadius="14" ShadowDepth="0" Opacity="0.55" Direction="270"/>
     <FontFamily x:Key="TimerFont">Segoe UI</FontFamily>
+    <SolidColorBrush x:Key="TileEdgeBrush" Color="#F2FFFFFF"/>
+    <DropShadowEffect x:Key="TileShadow" x:Shared="False" Color="#0A2846" BlurRadius="12" ShadowDepth="3" Opacity="0.12" Direction="270"/>
+    <CornerRadius x:Key="TileRadius">14</CornerRadius>
+    <CornerRadius x:Key="RowRadius">12</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">13</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">11</CornerRadius>
 </ResourceDictionary>

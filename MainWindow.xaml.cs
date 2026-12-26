@@ -81,6 +81,7 @@ public partial class MainWindow : Window
             _projectNotesTimer.Start();
         };
         DarkTitleBar.Apply(this);
+        Motion.Start();
         RefreshThemeChrome();
         _deckBridge = new StreamDeckBridge(command => Dispatcher.InvokeAsync(command).Task, HandleDeckCommand);
         Closing += (_, e) =>
@@ -110,7 +111,7 @@ public partial class MainWindow : Window
             if (_notesSaveTimer?.IsEnabled == true) SaveDailyPlan(); // notes typed in the last second
             _dailyStore.Flush(); // goal saves are written in the background
             var currentSettings = _settingsStore.Load();
-            currentSettings.ZoomLevel = AppScaleTransform.ScaleX;
+            currentSettings.ZoomLevel = _zoom;
             _settingsStore.Save(currentSettings);
 
             if (IsSessionActive)
@@ -127,8 +128,7 @@ public partial class MainWindow : Window
         var settings = _settingsStore.Load();
         _dailyTargetMinutes = settings.DailyTargetMinutes;
         _showCompleted = settings.ShowCompletedGoals;
-        AppScaleTransform.ScaleX = settings.ZoomLevel;
-        AppScaleTransform.ScaleY = settings.ZoomLevel;
+        _zoom = settings.ZoomLevel;
 
         _modes = _modeStore.Load();
         ModesList.ItemsSource = _modes;
@@ -165,7 +165,6 @@ public partial class MainWindow : Window
         InitTasksPage();
         InitGoogleTasks();
         InitGoalScopes();
-        InitHomeFolds();
         VersionText.Text = "v" + AppVersion;
         RefreshQuickLaunchPanel();
         UpdateSyncFolderButtonLabel();
@@ -630,7 +629,8 @@ public partial class MainWindow : Window
     {
         HideAllPanels();
         ActiveSessionPanel.Visibility = Visibility.Visible;
-        FadeIn(ActiveSessionPanel);
+        Motion.Rise(ActiveSessionPanel, 8);
+        UpdateSessionDial();
         ActiveSessionBanner.Visibility = Visibility.Collapsed;
 
         _detailProject = _activeProject;
@@ -641,51 +641,26 @@ public partial class MainWindow : Window
         RefreshSessionGoals();
     }
 
-    private static void FadeIn(UIElement element)
+    // The ring round the timer: how far into the length that was picked, the stretch of a Pomodoro, or the hour.
+    private double _dialShown = -1;
+
+    private void UpdateSessionDial()
     {
-        element.Opacity = 0;
-        var anim = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
-        {
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-        };
-        element.BeginAnimation(UIElement.OpacityProperty, anim);
-    }
-
-    private static readonly Dictionary<TextBlock, DispatcherTimer> Reveals = new();
-
-    // Types the text out. A newer text for the same line takes over from one still being typed.
-    private static void TypewriterReveal(TextBlock target, string fullText, int msPerChar = 16, Action? onComplete = null)
-    {
-        if (Reveals.Remove(target, out var running)) running.Stop();
-        target.Text = "";
-        if (string.IsNullOrEmpty(fullText))
-        {
-            onComplete?.Invoke();
-            return;
-        }
-
-        var i = 0;
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(msPerChar) };
-        timer.Tick += (_, _) =>
-        {
-            i++;
-            target.Text = fullText[..Math.Min(i, fullText.Length)];
-            if (i >= fullText.Length)
-            {
-                timer.Stop();
-                Reveals.Remove(target);
-                onComplete?.Invoke();
-            }
-        };
-        Reveals[target] = timer;
-        timer.Start();
+        if (ActiveSessionPanel.Visibility != Visibility.Visible) return;
+        var part = _pomodoro != null ? (_phaseLength > 0 ? 1 - (double)_phaseLeft / _phaseLength : 0)
+            : _targetMinutes is int target ? Math.Min(1, _activeSeconds / (target * 60.0))
+            : _activeSeconds % 3600 / 3600.0;
+        if (Math.Abs(part - _dialShown) < 0.0002) return;
+        _dialShown = part;
+        SessionArc.Data = RingArc(part, 372, 14);
+        SessionArc.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, _onBreak ? "SuccessBrush" : part >= 1 ? "HazardBrush" : "AccentBrush");
     }
 
     private void ShowEmptyState()
     {
         HideAllPanels();
         EmptyState.Visibility = Visibility.Visible;
-        FadeIn(EmptyState);
+        Motion.Rise(EmptyState, 8);
 
         _detailProject = null;
         UpdateNotesPanelVisibility();
@@ -695,9 +670,9 @@ public partial class MainWindow : Window
     {
         HideAllPanels();
         ModeDetailPanel.Visibility = Visibility.Visible;
-        FadeIn(ModeDetailPanel);
+        Motion.Rise(ModeDetailPanel, 8);
 
-        TypewriterReveal(ModeDetailName, mode.Name);
+        ModeDetailName.Text = mode.Name;
         ModeDetailLaunchItems.ItemsSource = mode.LaunchItems;
         ModeDetailBlockItems.ItemsSource = mode.BlockItems;
         ModeNoItemsText.Visibility = mode.LaunchItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -743,12 +718,9 @@ public partial class MainWindow : Window
     {
         if (_detailProject == null) return;
 
-        var targetWidth = 320 * Math.Clamp(_detailProject.Completion, 0, 1);
-        var anim = new DoubleAnimation(targetWidth, TimeSpan.FromMilliseconds(350))
-        {
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-        };
-        ProjectProgressFill.BeginAnimation(FrameworkElement.WidthProperty, anim);
+        FillProjectBar();
+        var steps = _detailProject.Goals.SelectMany(g => g.SubGoals.Count > 0 ? g.SubGoals : new() { g }).ToList();
+        ProjectStepsText.Text = steps.Count == 0 ? "No steps yet. Add them with the edit button." : $"{steps.Count(g => g.IsComplete)} of {steps.Count} steps done";
 
         var next = _detailProject.NextIncompleteGoal();
         var hasGoals = _detailProject.Goals.Count > 0;
@@ -759,22 +731,28 @@ public partial class MainWindow : Window
         ProjectNoteNextPart.Margin = new Thickness(0, hasGoals ? 14 : 0, 0, 0);
         if (noteNext is { } found)
         {
-            ProjectNoteNextLabel.Text = $"// YOUR NOTE · {found.When:MMM d}";
+            ProjectNoteNextLabel.Text = $"Your note from {found.When:MMM d}";
             ProjectNoteNextText.Text = found.Text;
         }
         ProjectNextText.Text = next?.Name ?? "All goals complete";
         ProjectNextText.SetResourceReference(TextBlock.ForegroundProperty, next == null ? "SuccessBrush" : "TextBrush");
-        ProjectProgressLabel.Text = $"{_detailProject.CompletionPercentText} complete";
+        ProjectProgressLabel.Text = _detailProject.CompletionPercentText;
+    }
+
+    private void FillProjectBar()
+    {
+        if (_detailProject == null || ProjectProgressTrack.ActualWidth <= 0) return; // it's filled once it has a width
+        Motion.Fill(ProjectProgressFill, WidthProperty, ProjectProgressTrack.ActualWidth * Math.Clamp(_detailProject.Completion, 0, 1));
     }
 
     private void ShowProjectDetail(Project project)
     {
         HideAllPanels();
         ProjectDetailPanel.Visibility = Visibility.Visible;
-        FadeIn(ProjectDetailPanel);
+        Motion.Rise(ProjectDetailPanel, 8);
         _detailProject = project;
 
-        TypewriterReveal(ProjectDetailName, project.Name);
+        ProjectDetailName.Text = project.Name;
         FillProjectDetail(project);
         LoadFreeformNotes(project);
         ApplyNoteKeybinds();
@@ -786,7 +764,7 @@ public partial class MainWindow : Window
         RefreshProjectProgress();
 
         var totalSeconds = _logService.GetForProject(project.Id).Sum(s => s.ActiveSeconds);
-        ProjectTimeSpentText.Text = $"Time spent: {FormatSpan(totalSeconds)}";
+        ProjectTimeSpentText.Text = $"{FormatSpan(totalSeconds)} worked";
 
         ProjectGoalsDisplay.ItemsSource = project.Goals.Count > 0 ? project.Goals : null;
 
@@ -997,16 +975,15 @@ public partial class MainWindow : Window
         _suggestOpen = null;
         _suggestEvery = false;
         ActiveSessionBanner.Visibility = Visibility.Collapsed; // the card at the top has the timer
-        FadeIn(HomePanel);
+        Motion.RiseAll(HomeTiles());
         SetNavHighlight();
         RefreshPastNotes();
 
         _detailProject = null;
         UpdateNotesPanelVisibility();
 
-        var greeting = Greetings.Random();
-        TypewriterReveal(HomeWelcomeText, HomeDate(), msPerChar: 8, onComplete: FitHomeDate);
-        TypewriterReveal(HomeGreetingText, greeting, msPerChar: 8);
+        HomeWelcomeText.Text = HomeDate();
+        HomeGreetingText.Text = Greetings.Random();
 
         // Fresh from the log (another computer may have added time), then kept live by the tick.
         _todayLoggedDay = DateTime.Today;
@@ -1027,7 +1004,7 @@ public partial class MainWindow : Window
 
     private void BuildWeekBars(Dictionary<DateTime, int> days)
     {
-        const double barArea = 56;
+        const double barArea = 78;
         var max = Math.Max(1, days.Values.DefaultIfEmpty(0).Max());
         var columns = new List<UIElement>();
 
@@ -1036,33 +1013,37 @@ public partial class MainWindow : Window
             var isToday = day == DateTime.Today;
             var bar = new Border
             {
-                Width = 14,
-                Height = seconds == 0 ? 3 : Math.Max(4, barArea * seconds / max),
-                CornerRadius = new CornerRadius(3),
+                MaxWidth = 34,
+                Margin = new Thickness(5, 0, 5, 0),
+                Height = seconds == 0 ? 4 : Math.Max(6, barArea * seconds / max),
+                CornerRadius = new CornerRadius(4),
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Opacity = seconds == 0 ? 0.25 : isToday ? 1 : 0.5
+                Opacity = seconds == 0 ? 0.22 : isToday ? 1 : 0.45,
+                RenderTransformOrigin = new Point(0.5, 1),
+                RenderTransform = new System.Windows.Media.ScaleTransform()
             };
+            Motion.Fill((System.Windows.Media.ScaleTransform)bar.RenderTransform, System.Windows.Media.ScaleTransform.ScaleYProperty, 1, from: 0);
             bar.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
 
             var label = new TextBlock
             {
                 Text = day.ToString("ddd")[..1],
-                FontSize = 10,
+                FontSize = 13,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 5, 0, 0),
+                Margin = new Thickness(0, 6, 0, 0),
                 FontWeight = isToday ? FontWeights.Bold : FontWeights.Normal
             };
             label.SetResourceReference(TextBlock.ForegroundProperty, isToday ? "TextBrush" : "MutedTextBrush");
 
-            var column = new StackPanel { ToolTip = $"{day:dddd}: {FormatSpan(seconds)}" };
+            var column = new StackPanel { ToolTip = $"{day:dddd}: {FormatSpan(seconds)}", Background = System.Windows.Media.Brushes.Transparent };
             column.Children.Add(new Grid { Height = barArea, Children = { bar } });
             column.Children.Add(label);
             columns.Add(column);
         }
 
         HomeWeekBars.ItemsSource = columns;
-        HomeWeekText.Text = $"Last 7 days: {FormatSpan(days.Values.Sum())}";
-        FoldWeek.Tag = $"{FormatSpan(days.Values.Sum())} worked";
+        HomeWeekText.Text = FormatSpan(days.Values.Sum());
+        HomeWeekText.ToolTip = "Worked in the last 7 days";
     }
 
     private void HomeHeader_Click(object sender, MouseButtonEventArgs e) => ShowHome();
@@ -1096,24 +1077,24 @@ public partial class MainWindow : Window
 
         // Just the chosen channel's projects, summed up on the section's own line.
         var board = _board.Filtered(card => InBoardFilter(card.Project));
-        FoldProjects.Tag = string.Join("  ·  ", new[]
+        BoardSummary.Text = string.Join("  ·  ", new[]
         {
             board.Active > 0 ? $"{board.Active} active" : null,
             board.BehindPace > 0 ? $"{board.BehindPace} behind pace" : null,
             board.ReadyToPublish > 0 ? $"{board.ReadyToPublish} ready to publish" : null
         }.OfType<string>());
-        if (!FoldProjects.IsExpanded) return; // the cards are built when they're looked at
+        if (HomePanel.Visibility != Visibility.Visible) return; // the cards are built when they're looked at
 
         BuildChannelPills();
         BoardCards.ItemsSource = null;
         BoardCards.ItemsSource = board.Cards.OrderByDescending(c => c.Project.IsMain).ToList(); // each channel's main project first
-        BoardEmptyText.Text = _board.Cards.Count > 0 ? "No projects in this channel yet." : "No projects yet — add one with the + next to Projects.";
+        BoardEmptyText.Text = _board.Cards.Count > 0 ? "No projects in this channel yet." : "No projects yet. Add one with the + next to Projects.";
         BoardEmptyText.Visibility = board.Cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void RefreshBoard_Click(object sender, RoutedEventArgs e) => await RefreshBoardAsync(force: true);
 
-    private void BoardCard_Click(object sender, MouseButtonEventArgs e)
+    private void BoardCard_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: ProjectBoardService.Card card }) return;
         var project = card.Project;
@@ -1131,12 +1112,9 @@ public partial class MainWindow : Window
 
     private bool _quickLaunchIconsAsked;
 
-    // Folded, the tiles aren't built and their icons aren't read; the first look at them does both.
     private void RefreshQuickLaunchPanel()
     {
-        FoldQuickLaunch.Tag = _quickLaunchApps.Count == 1 ? "1 app" : $"{_quickLaunchApps.Count} apps";
         QuickLaunchPanel.Children.Clear();
-        if (!FoldQuickLaunch.IsExpanded) return;
         LoadQuickLaunchIcons();
 
         foreach (var app in _quickLaunchApps)
@@ -1165,73 +1143,43 @@ public partial class MainWindow : Window
         thread.Start();
     }
 
+    // An app to open: its icon and its name, at the top of Home.
     private Button BuildQuickLaunchTile(QuickLaunchApp app)
     {
-        var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        stack.Children.Add(new Image
+        var name = new TextBlock { Text = app.Name, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 130 };
+        var button = QuickLaunchChip(new StackPanel
         {
-            Source = app.Icon,
-            Width = 36,
-            Height = 36,
-            Margin = new Thickness(0, 0, 0, 8),
-            HorizontalAlignment = HorizontalAlignment.Center
-        });
-        var nameText = new TextBlock
-        {
-            Text = app.Name,
-            FontSize = 11,
-            TextAlignment = TextAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 84
-        };
-        nameText.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        stack.Children.Add(nameText);
-
-        var button = new Button
-        {
-            Content = stack,
-            Tag = app,
-            ToolTip = app.Name
-        };
-        button.SetResourceReference(StyleProperty, "QuickLaunchTileStyle");
+            Orientation = Orientation.Horizontal,
+            Children = { new Image { Source = app.Icon, Width = 22, Height = 22, Margin = new Thickness(0, 0, 9, 0) }, name }
+        }, "Open " + app.Name);
+        button.Tag = app;
         button.Click += QuickLaunchTile_Click;
 
         var removeItem = new MenuItem { Header = "Remove" };
         removeItem.Click += (_, _) => RemoveQuickLaunchApp(app);
         button.ContextMenu = new ContextMenu { Items = { removeItem } };
-
         return button;
     }
 
     private Button BuildAddQuickLaunchTile()
     {
-        var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var plus = new TextBlock
-        {
-            Text = "+",
-            FontSize = 28,
-            FontWeight = FontWeights.Bold,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 2)
-        };
-        plus.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-        stack.Children.Add(plus);
-        var label = new TextBlock
-        {
-            Text = "Add App",
-            FontSize = 11,
-            TextAlignment = TextAlignment.Center
-        };
-        label.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
-        stack.Children.Add(label);
-
-        var button = new Button
-        {
-            Content = stack,
-            ToolTip = "Add an app to Quick Launch"
-        };
-        button.SetResourceReference(StyleProperty, "QuickLaunchTileStyle");
+        var plus = new TextBlock { Text = "\uE710", FontSize = 14, Margin = new Thickness(1, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
+        Themed(plus, StyleProperty, "IconGlyph");
+        Themed(plus, TextBlock.ForegroundProperty, "AccentBrush");
+        var words = _quickLaunchApps.Count > 0 ? null : new TextBlock { Text = "Add an app", FontSize = 14, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var inside = new StackPanel { Orientation = Orientation.Horizontal, Children = { plus } };
+        if (words != null) inside.Children.Add(words);
+        var button = QuickLaunchChip(inside, "Add an app to open from here");
         button.Click += AddQuickLaunchApp_Click;
+        return button;
+    }
+
+    private static Button QuickLaunchChip(FrameworkElement inside, string tip)
+    {
+        var button = new Button { Content = inside, ToolTip = tip, Height = 42, Padding = new Thickness(12, 0, 13, 0), Margin = new Thickness(8, 4, 0, 4), VerticalContentAlignment = VerticalAlignment.Center };
+        Themed(button, StyleProperty, "TileButton");
+        Motion.SetPress(button, true);
+        System.Windows.Automation.AutomationProperties.SetName(button, tip);
         return button;
     }
 
@@ -1352,8 +1300,9 @@ public partial class MainWindow : Window
         _pendingBlockRows.Clear();
         CloseAllAlertWindows();
         _blockReminderTimer.Stop();
+        _dialShown = -1;
 
-        TypewriterReveal(ActiveModeName, project?.Name ?? mode?.Name ?? "Session");
+        ActiveModeName.Text = project?.Name ?? mode?.Name ?? "Session";
         UpdateSessionContextText();
 
         ActiveStatus.Text = _pomodoro != null ? PomodoroStatus : "Active";
@@ -1425,6 +1374,7 @@ public partial class MainWindow : Window
         _timerPopout?.UpdateDisplay(_activeProject?.Name ?? _activeMode?.Name ?? "Session", TimerDisplay.Text, ActiveStatus.Text);
         UpdateTimerWidget();
         UpdateBlackout();
+        UpdateSessionDial();
 
         if (_targetMinutes is int target && !_budgetAlertShown && _activeSeconds >= target * 60)
         {
@@ -1864,6 +1814,8 @@ public partial class MainWindow : Window
     {
         DailyGoalsList.ItemsSource = _dailyGoals;
         ListReorderBehavior.Enable(DailyGoalsList, _dailyGoals);
+        AnswerKeys(DailyGoalsList);
+        AnswerKeys(DailyDoneList);
 
         // The list's own (disabled) scroller would swallow the wheel; let the home page scroll instead.
         DailyGoalsList.PreviewMouseWheel += (_, e) =>
@@ -1929,7 +1881,7 @@ public partial class MainWindow : Window
                 if (_activeTask is { Done: false }) MyDay.Add(_activeTask, TodayKey);
             }
             DailyNotesBox.Text = _today.Notes ?? "";
-            SummarizeNotes();
+            ShowNotesHint();
             _dayView = DayView.Today; // and opens on My Day, with nothing picked yet
             _suggestOpen = null;
             _suggestEvery = false;
@@ -2095,7 +2047,6 @@ public partial class MainWindow : Window
         AddDailyGoal(goal);
         DailyGoalInput.Clear();
         ClearPendingDue();
-        Dispatcher.BeginInvoke(() => ShowArrival(goal), DispatcherPriority.Loaded);
     }
 
     // Clicking anywhere on the bar (the "+", the padding) puts the cursor in it.
@@ -2301,14 +2252,13 @@ public partial class MainWindow : Window
         if (!goal.Done)
         {
             Add("Start working on it", () => _ = StartOn(goal, null, null));
-            if (OnMyDay(goal)) Add("Take off My Day", () => SetMyDay(goal, false));
-            else Add("Add to My Day", () => SetMyDay(goal, true));
+            Add(OnMyDay(goal) ? "Take off My Day" : "Add to My Day", () => TurnMyDay(goal));
             Add("Block out an hour today", () => BlockOut(goal, DateTime.Today));
             menu.Items.Add(new Separator());
         }
         if (planned) Add("Move to today", () => MoveGoalToDay(goal, tomorrow: false));
         else Add("Move to tomorrow", () => MoveGoalToDay(goal, tomorrow: true));
-        Add("Date and time…", () => OpenDuePicker(menu.PlacementTarget ?? DailyGoalsList, goal));
+        Add("Deadline…", () => OpenDuePicker(menu.PlacementTarget ?? DailyGoalsList, goal));
         Add(goal.Starred ? "Unstar" : "Star (pin to top)", () => goal.Starred = !goal.Starred);
         Add(goal.HasPace ? "Pace… (change or remove)" : "Set a pace…", () => SetPace(goal));
         var link = new MenuItem { Header = GoogleMode ? "Project / list" : "Project" };
@@ -2322,7 +2272,7 @@ public partial class MainWindow : Window
     private void DailyNotesBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_loadingDailyPlan || _notesSaveTimer == null) return;
-        SummarizeNotes();
+        ShowNotesHint();
         _notesSaveTimer.Stop();
         _notesSaveTimer.Start();
     }
@@ -2349,13 +2299,13 @@ public partial class MainWindow : Window
     {
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
-        var play = new TextBlock { Text = "", FontSize = 11, Margin = new Thickness(0, 0, 0, 6) };
+        var play = new TextBlock { Text = "", FontSize = 14, Margin = new Thickness(0, 0, 0, 6) };
         play.SetResourceReference(StyleProperty, "IconGlyph");
         play.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
         stack.Children.Add(play);
 
         // Same face as the timer screen, so the tile reads as the countdown it starts.
-        var length = new TextBlock { Text = DurationText.Format(minutes), FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center };
+        var length = new TextBlock { Text = DurationText.Format(minutes), FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center };
         length.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         length.SetResourceReference(TextBlock.FontFamilyProperty, "TimerFont");
         length.SetResourceReference(TextBlock.FontWeightProperty, "TimerFontWeight");
@@ -2364,7 +2314,8 @@ public partial class MainWindow : Window
         var button = new Button
         {
             Content = stack,
-            Height = 72,
+            Height = 88,
+            Width = 108,
             ToolTip = $"Launch {mode.Name} and count down from {DurationText.Format(minutes)}"
         };
         System.Windows.Automation.AutomationProperties.SetName(button, $"{DurationText.Format(minutes)} timer");
@@ -2394,11 +2345,11 @@ public partial class MainWindow : Window
     {
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
-        var label = new TextBlock { Text = plan.Rounds is int r ? $"POMODORO ×{r}" : "POMODORO", FontSize = 9, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4) };
+        var label = new TextBlock { Text = plan.Rounds is int r ? $"Pomodoro ×{r}" : "Pomodoro", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4) };
         label.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
         stack.Children.Add(label);
 
-        var length = new TextBlock { Text = $"{plan.FocusMinutes}/{plan.BreakMinutes}", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center };
+        var length = new TextBlock { Text = $"{plan.FocusMinutes}/{plan.BreakMinutes}", FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center };
         length.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         length.SetResourceReference(TextBlock.FontFamilyProperty, "TimerFont");
         length.SetResourceReference(TextBlock.FontWeightProperty, "TimerFontWeight");
@@ -2407,7 +2358,8 @@ public partial class MainWindow : Window
         var button = new Button
         {
             Content = stack,
-            Height = 72,
+            Height = 88,
+            Width = 108,
             ToolTip = $"Launch {mode.Name}: {plan.FocusMinutes} min focus, {plan.BreakMinutes} min break, " + (plan.Rounds is int n ? $"{n} rounds" : "repeating")
         };
         System.Windows.Automation.AutomationProperties.SetName(button, $"Pomodoro {plan.FocusMinutes} {plan.BreakMinutes}" + (plan.Rounds is int count ? $" x{count}" : ""));
@@ -2822,14 +2774,21 @@ public partial class MainWindow : Window
 
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
 
+        // Text being typed keeps its own undo.
+        if (e.Key == Key.Z && Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase { CanUndo: true } and not RichTextBox && UndoLast())
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key is Key.OemPlus or Key.Add)
         {
-            SetZoom(AppScaleTransform.ScaleX + 0.1);
+            SetZoom(_zoom + 0.1);
             e.Handled = true;
         }
         else if (e.Key is Key.OemMinus or Key.Subtract)
         {
-            SetZoom(AppScaleTransform.ScaleX - 0.1);
+            SetZoom(_zoom - 0.1);
             e.Handled = true;
         }
         else if (e.Key == Key.D0)
@@ -2841,9 +2800,8 @@ public partial class MainWindow : Window
 
     private void SetZoom(double scale)
     {
-        scale = Math.Clamp(scale, 0.7, 1.6);
-        AppScaleTransform.ScaleX = scale;
-        AppScaleTransform.ScaleY = scale;
+        _zoom = Math.Clamp(scale, 0.7, 1.6);
+        FitScale();
     }
 
     // ---------- Freeform notes (rich text) ----------
@@ -3015,6 +2973,7 @@ public partial class MainWindow : Window
     public void RefreshThemeChrome()
     {
         RefreshNoteColors();
+        Dispatcher.BeginInvoke(CutGlass, DispatcherPriority.Loaded);
         ShowBoard(); // status colors come through a converter, so re-resolve them for the new theme
 
         if (!ThemeService.IsClassicChrome(ThemeService.CurrentThemeName))

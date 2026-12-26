@@ -32,7 +32,7 @@
                            Text="2.  In the key's settings, pick a mode and a duration — 45, 1:30, 2h. Leave the duration empty to count up."/>
                 <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
                            Text="3.  Tap to start, tap again to pause, hold to finish. The key counts down live."/>
-                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" Margin="0,6,0,0"
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" FontSize="13.5" Margin="0,6,0,0"
                            Text="Timers you start from the deck are logged like any session. Assign them to a project later from the Session Log."/>
             </StackPanel>
 

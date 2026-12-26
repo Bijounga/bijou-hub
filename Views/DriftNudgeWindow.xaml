@@ -7,7 +7,7 @@
         ShowActivated="False"
         Topmost="True"
         SizeToContent="Manual"
-        Width="420" Height="140"
+        Width="500" Height="156"
         Background="{DynamicResource PanelBrush}">
     <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
         <Grid Margin="16,14,16,12">
@@ -17,16 +17,16 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <TextBlock x:Name="TitleText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <TextBlock x:Name="BodyText" Grid.Row="1" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
+            <TextBlock x:Name="TitleText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="BodyText" Grid.Row="1" Margin="0,4,0,0" FontSize="14" TextWrapping="Wrap"
                        Foreground="{DynamicResource MutedTextBrush}"/>
 
             <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,8,0,0">
-                <Button DockPanel.Dock="Left" Content="Not a distraction" Padding="0" FontSize="11" Click="NotDistraction_Click" Cursor="Hand"
+                <Button DockPanel.Dock="Left" Content="Not a distraction" Padding="0" FontSize="13" Click="NotDistraction_Click" Cursor="Hand"
                         VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" Focusable="False">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
-                            <TextBlock Text="{TemplateBinding Content}" TextDecorations="Underline" Foreground="{TemplateBinding Foreground}"/>
+                            <TextBlock Text="{TemplateBinding Content}" FontSize="13" TextDecorations="Underline" Foreground="{TemplateBinding Foreground}"/>
                         </ControlTemplate>
                     </Button.Template>
                 </Button>

@@ -112,4 +112,10 @@
     <DropShadowEffect x:Key="TimerGlow" x:Shared="False" Color="#FF4FD8" BlurRadius="16" ShadowDepth="0" Opacity="0.8" Direction="270"/>
     <FontFamily x:Key="TimerFont">Trebuchet MS</FontFamily>
     <FontWeight x:Key="TimerFontWeight">Bold</FontWeight>
+    <SolidColorBrush x:Key="TileEdgeBrush" Color="#D9A8F0"/>
+    <FontFamily x:Key="NumberFont">Trebuchet MS</FontFamily>
+    <CornerRadius x:Key="TileRadius">4</CornerRadius>
+    <CornerRadius x:Key="RowRadius">4</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">5</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">3</CornerRadius>
 </ResourceDictionary>

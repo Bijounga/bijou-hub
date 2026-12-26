@@ -113,4 +113,10 @@
     <SolidColorBrush x:Key="TimerTextBrush" Color="#1F5FBF"/>
     <FontFamily x:Key="TimerFont">Comic Sans MS</FontFamily>
     <FontWeight x:Key="TimerFontWeight">Bold</FontWeight>
+    <SolidColorBrush x:Key="TileEdgeBrush" Color="#26263F"/>
+    <Thickness x:Key="TileEdgeThickness">2</Thickness>
+    <CornerRadius x:Key="TileRadius">10</CornerRadius>
+    <CornerRadius x:Key="RowRadius">8</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">9</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">7</CornerRadius>
 </ResourceDictionary>

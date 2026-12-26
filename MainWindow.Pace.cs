@@ -89,8 +89,8 @@ public partial class MainWindow
     private Button PaceRow(PaceItem item)
     {
         var ring = new PaceRing { Width = 18, Height = 18, Fraction = item.Progress.Fraction, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock { Text = item.Pace.Text, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        var rest = new TextBlock { Text = item.Progress.Short, FontSize = 11, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = item.Pace.Text, FontSize = 14.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var rest = new TextBlock { Text = item.Progress.Short, FontSize = 13, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         rest.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
         DockPanel.SetDock(ring, Dock.Left);
         DockPanel.SetDock(rest, Dock.Right);

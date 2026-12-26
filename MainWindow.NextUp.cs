@@ -27,21 +27,44 @@ public partial class MainWindow
 
         var now = DateTime.Now;
         _next = NextUp.Pick(_dailyGoals, _events, _projects, now, LeadVideos());
-        NextUpLabel.Text = _next.Kind switch { NextUpKind.Block => "NOW", NextUpKind.Nothing => "TODAY", _ => "NEXT UP" };
+        var something = _next.Kind != NextUpKind.Nothing;
+        NextUpLabel.Text = _next.Kind switch { NextUpKind.Block => "Now", NextUpKind.Nothing => "Today", _ => "Next up" };
+        NextUpWhy.Text = WhyNext(now);
         SetNextUpTitle(_next.Title);
-        SetLine(NextUpDetail, _next.Detail);
+        SetLine(NextUpDetail, _next.Kind == NextUpKind.Block ? _next.Project?.Name : _next.Detail);
         SetNextUpThen(_next.Then == null ? null : "Then  " + _next.Then, clock: false);
-        SetNextUpButton(_next.Kind != NextUpKind.Nothing ? "Start" : _next.DayDone ? "Wrap up" : "Pick a task", _next.Kind != NextUpKind.Nothing);
+
+        // What the button does, before it's pressed: the timer it opens, in which mode, and what else it changes.
+        var minutes = _next.Minutes(now);
+        SetNextUpButton(something ? minutes is int m ? $"Start {DurationText.Format(m)}" : "Start" : _next.DayDone ? "Wrap up" : "Pick a task", something);
+        SetLine(NextUpHow, !something ? null : string.Join(", ", new[]
+        {
+            ModeFor(_next.Task, _next.Project)?.Name,
+            minutes != null ? "counts down" : "no time limit",
+            _next.Task is { } task && !OnMyDay(task) ? "goes on My Day" : null
+        }.OfType<string>()));
         NextUpDone.Visibility = _next.Task != null ? Visibility.Visible : Visibility.Collapsed;
         SetNextUpProgress(_next.Block is { } block ? (now - block.Start) / (block.End - block.Start) : null);
     }
 
+    // Why it's this one.
+    private string WhyNext(DateTime now)
+    {
+        if (_next.Block is { } block) return $"planned until {Clock(block.End)}";
+        if (_next.Kind == NextUpKind.Project) return _next.Project is { IsMain: true } ? "the next step in a main project" : "the next step in what you worked on last";
+        if (_next.Task is not { } task) return "";
+        return _events.Any(e => e.TaskKey == task.StableKey && e.Start > now && e.Start.Date == now.Date) ? "first in today's plan" : task.Starred ? "starred on My Day" : "first on My Day";
+    }
+
     private void ShowSessionCard()
     {
-        NextUpLabel.Text = "WORKING ON";
+        NextUpLabel.Text = "Working on";
+        NextUpWhy.Text = "";
         SetNextUpTitle(_activeTask?.Text ?? _activeProject?.Name ?? _activeMode?.Name ?? "Session");
         SetLine(NextUpDetail, _activeTask != null ? _activeProject?.Name ?? _activeMode?.Name : null);
-        SetNextUpButton("Open timer", false);
+        SetNextUpButton("Back to the timer", false);
+        // One small line for what's coming; nothing else asks for attention while something's running.
+        SetLine(NextUpHow, DayPlanner.Next(_events, DateTime.Now) is { } next && next.Start.Date == DateTime.Today ? $"{next.Title} at {Clock(next.Start)}" : null);
         NextUpDone.Visibility = _activeTask != null ? Visibility.Visible : Visibility.Collapsed;
         UpdateNextUpClock();
     }
@@ -67,16 +90,18 @@ public partial class MainWindow
     {
         if (NextUpTitle.Text == title) return;
         NextUpTitle.Text = title;
-        NextUpTitle.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)));
+        Motion.Rise(NextUpTitle, 6, Motion.Medium);
     }
 
     // The card's last line: what comes after, small, or the running time, big enough to read across the room.
     private void SetNextUpThen(string? text, bool clock)
     {
         SetLine(NextUpThen, text);
-        if (NextUpThen.FontSize == (clock ? 24 : 12)) return;
-        NextUpThen.FontSize = clock ? 24 : 12;
-        NextUpThen.Margin = new Thickness(0, clock ? 5 : 8, 0, 0);
+        if (NextUpThen.FontSize == (clock ? 40 : 13.5)) return;
+        NextUpThen.FontSize = clock ? 40 : 13.5;
+        NextUpThen.Margin = new Thickness(0, clock ? 6 : 10, 0, 0);
+        if (clock) Themed(NextUpThen, TextBlock.FontFamilyProperty, "NumberFont");
+        else NextUpThen.ClearValue(TextBlock.FontFamilyProperty);
         Themed(NextUpThen, TextBlock.ForegroundProperty, clock ? "AccentBrush" : "MutedTextBrush");
     }
 
@@ -96,8 +121,8 @@ public partial class MainWindow
             NextUpStart.Content = label;
             return;
         }
-        var glyph = new TextBlock { Text = "\uE768", FontSize = 12, Margin = new Thickness(0, 0, 9, 0) };
-        var words = new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var glyph = new TextBlock { Text = "\uE768", FontSize = 14, Margin = new Thickness(0, 1, 10, 0) };
+        var words = new TextBlock { Text = label, FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         Themed(glyph, StyleProperty, "IconGlyph");
         foreach (var part in new[] { glyph, words })
             part.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(Foreground)) { Source = NextUpStart });
@@ -109,7 +134,7 @@ public partial class MainWindow
         NextUpTrack.Visibility = fraction == null ? Visibility.Collapsed : Visibility.Visible;
         var to = Math.Clamp(fraction ?? 0, 0, 1);
         if (Math.Abs(NextUpFill.ScaleX - to) > 0.0005)
-            NextUpFill.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(500)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            Motion.Fill(NextUpFill, ScaleTransform.ScaleXProperty, to);
     }
 
     private async void NextUpStart_Click(object sender, RoutedEventArgs e)
@@ -169,7 +194,7 @@ public partial class MainWindow
 
     private static TextBlock PlanNote(string text)
     {
-        var note = new TextBlock { Text = text, FontSize = 12, Margin = new Thickness(9, 5, 8, 5) };
+        var note = new TextBlock { Text = text, FontSize = 13.5, Margin = new Thickness(9, 5, 8, 5) };
         Themed(note, TextBlock.ForegroundProperty, "MutedTextBrush");
         return note;
     }
@@ -180,7 +205,7 @@ public partial class MainWindow
         var current = ev != null && start <= now && end > now;
         var finished = task?.Done == true;
 
-        var time = new TextBlock { Text = Clock(start), FontSize = 12, Width = 62, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0), FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal };
+        var time = new TextBlock { Text = Clock(start), FontSize = 13.5, Width = 62, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0), FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal };
         Themed(time, TextBlock.ForegroundProperty, current ? "AccentBrush" : "MutedTextBrush");
         DockPanel.SetDock(time, Dock.Left);
         var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 6, 9, 0), VerticalAlignment = VerticalAlignment.Top };
@@ -197,7 +222,7 @@ public partial class MainWindow
         Themed(name, TextBlock.ForegroundProperty, finished ? "MutedTextBrush" : "TextBrush");
         var words = new StackPanel { Children = { name } };
         var under = current ? $"{ActivityCalendar.Duration((int)(end - now).TotalSeconds)} left" : ev != null ? ActivityCalendar.Duration((int)(end - start).TotalSeconds) : "Due";
-        var line = new TextBlock { Text = under, FontSize = 11.5 };
+        var line = new TextBlock { Text = under, FontSize = 13 };
         Themed(line, TextBlock.ForegroundProperty, current ? "AccentBrush" : "MutedTextBrush");
         words.Children.Add(line);
 
@@ -262,33 +287,6 @@ public partial class MainWindow
         RefreshTasksPopout();
     }
 
-    // ---------- Sections that fold away ----------
-
-    private void InitHomeFolds()
-    {
-        var saved = _settingsStore.Load().HomeFolds;
-        foreach (var (name, section) in new[] { ("projects", FoldProjects), ("notes", FoldNotes), ("week", FoldWeek), ("quicklaunch", FoldQuickLaunch) })
-        {
-            section.IsExpanded = saved.TryGetValue(name, out var folded) && !folded;
-            void Remember(object sender, RoutedEventArgs e)
-            {
-                if (e.OriginalSource != section) return;
-                var settings = _settingsStore.Load();
-                settings.HomeFolds[name] = !section.IsExpanded;
-                _settingsStore.Save(settings);
-                if (!section.IsExpanded) return;
-                if (section == FoldProjects) ShowBoard();
-                if (section == FoldQuickLaunch) RefreshQuickLaunchPanel();
-                Dispatcher.BeginInvoke(() => section.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
-            }
-            section.Expanded += Remember;
-            section.Collapsed += Remember;
-        }
-    }
-
-    private void SummarizeNotes()
-    {
-        var first = DailyNotesBox.Text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
-        FoldNotes.Tag = first == null ? "" : first.Length > 60 ? first[..60].TrimEnd() + "…" : first;
-    }
+    // The empty notepad says what it's for.
+    private void ShowNotesHint() => DailyNotesHint.Visibility = DailyNotesBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 }

@@ -96,4 +96,9 @@
     <FontWeight x:Key="TimerFontWeight">SemiBold</FontWeight>
     <Visibility x:Key="GoalBarVisibility">Collapsed</Visibility>
     <CornerRadius x:Key="GoalCardRadius">9</CornerRadius>
+    <DropShadowEffect x:Key="TileShadow" x:Shared="False" Color="#10201A" BlurRadius="14" ShadowDepth="3" Opacity="0.07" Direction="270"/>
+    <CornerRadius x:Key="TileRadius">11</CornerRadius>
+    <CornerRadius x:Key="RowRadius">9</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">10</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">8</CornerRadius>
 </ResourceDictionary>

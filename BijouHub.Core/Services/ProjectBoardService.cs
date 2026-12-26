@@ -92,7 +92,7 @@ public static class ProjectBoardService
 
             var goalsText = leaves.Count == 0
                 ? "No goals set"
-                : $"Goals — {goalsDone}/{leaves.Count} ({Math.Round(Math.Clamp(project.Completion, 0, 1) * 100)}%)";
+                : $"{goalsDone} of {leaves.Count} steps  ·  {Math.Round(Math.Clamp(project.Completion, 0, 1) * 100)}%";
 
             var (dueLabel, dueRelative, dueTone) = DueInfo(dueDay, statusLabel == "Ready to publish");
 

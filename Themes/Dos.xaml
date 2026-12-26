@@ -120,4 +120,13 @@
     <SolidColorBrush x:Key="PopoutScreenBrush" Color="#000000"/>
     <FontFamily x:Key="TimerFont">Lucida Console, Consolas</FontFamily>
     <FontWeight x:Key="TimerFontWeight">Normal</FontWeight>
+    <SolidColorBrush x:Key="SegmentThumbBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SegmentTrackBrush" Color="#A8A8A8"/>
+    <SolidColorBrush x:Key="SegmentThumbEdgeBrush" Color="#000000"/>
+    <SolidColorBrush x:Key="PickedBrush" Color="#C9CCE6"/>
+    <FontFamily x:Key="NumberFont">Tahoma</FontFamily>
+    <CornerRadius x:Key="TileRadius">0</CornerRadius>
+    <CornerRadius x:Key="RowRadius">0</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">0</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">0</CornerRadius>
 </ResourceDictionary>

@@ -81,6 +81,15 @@ body{background:
   radial-gradient(ellipse 90% 80% at 100% 100%, rgba(4,20,15,.55), rgba(4,20,15,0) 70%),
   linear-gradient(170deg, #14493A 0%, #0D3329 100%);}""", body="")
 
+# ---- Scholar Dark (new): the same cloth with the lamp turned down ----
+walls["scholardark"] = dict(css="""
+body{background:
+  repeating-linear-gradient(45deg, rgba(255,255,255,.010) 0 1px, transparent 1px 3px),
+  repeating-linear-gradient(-45deg, rgba(0,0,0,.08) 0 1px, transparent 1px 3px),
+  radial-gradient(ellipse 75% 65% at 28% 0%, rgba(58,122,94,.34), rgba(58,122,94,0) 72%),
+  radial-gradient(ellipse 60% 50% at 92% 6%, rgba(190,140,50,.10), rgba(190,140,50,0) 70%),
+  linear-gradient(170deg, #0D1D16 0%, #07110D 100%);}""", body="")
+
 # ---- Fable (new): aged parchment, fibres, burnt vignette ----
 walls["fable"] = dict(css="""
 body{background:#e3cf9c}

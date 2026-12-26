@@ -61,7 +61,7 @@ public partial class TimerWidgetWindow : Window
         foreach (var item in items)
         {
             var ring = new PaceRing { Width = 18, Height = 18, Fraction = item.Progress.Fraction, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-            var rest = new System.Windows.Controls.TextBlock { Text = item.Progress.Short, FontSize = 11, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var rest = new System.Windows.Controls.TextBlock { Text = item.Progress.Short, FontSize = 12.5, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             rest.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedTextBrush");
             var name = new System.Windows.Controls.TextBlock { Text = item.Pace.Text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Controls.DockPanel.SetDock(ring, System.Windows.Controls.Dock.Left);
@@ -93,7 +93,7 @@ public partial class TimerWidgetWindow : Window
     {
         StartView.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
         RunningView.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
-        HeaderText.Text = running ? "WORKING" : "START WORKING";
+        HeaderText.Text = running ? "Working" : "Start working";
         if (!running) return;
         RunningName.Text = name;
         RunningTime.Text = time;

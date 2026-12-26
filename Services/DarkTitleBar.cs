@@ -40,7 +40,10 @@ public static class DarkTitleBar
         if (window.IsLoaded && new WindowInteropHelper(window).Handle != IntPtr.Zero)
             Set();
         else
+        {
             window.SourceInitialized += (_, _) => Set();
+            if (window != Application.Current.MainWindow && window is not MainWindow) UiScale.Fit(window);
+        }
     }
 
     // COLORREF is 0x00BBGGRR; a theme without the resource gets the system default back.

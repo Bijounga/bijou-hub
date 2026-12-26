@@ -36,19 +36,19 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                         <Button Style="{StaticResource GhostIconButton}" Click="ManageChannels_Click" Margin="2,0,0,0" Padding="7" ToolTip="Edit channels" AutomationProperties.Name="Manage channels">
-                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="13.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </Button>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,8,8">
                         <Button x:Name="DueButton" Click="Due_Click" Padding="11,6" Cursor="Hand" AutomationProperties.Name="Due date" ToolTip="Shown on the project's card on the home page">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="13" Margin="0,0,8,0"/>
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="14" Margin="0,0,8,0"/>
                                 <TextBlock x:Name="DueButtonText" Text="Due date" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="ClearDueButton" Style="{StaticResource GhostIconButton}" Click="ClearDue_Click" Margin="2,0,0,0" Padding="7" Visibility="Collapsed"
                                 ToolTip="No due date" AutomationProperties.Name="Clear due date">
-                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE711;" FontSize="10" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE711;" FontSize="12.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </Button>
                         <Popup x:Name="DuePopup" StaysOpen="False" AllowsTransparency="True" Placement="Bottom" PlacementTarget="{Binding ElementName=DueButton}" PopupAnimation="Fade">
                             <views:DuePicker x:Name="DuePickerControl" ShowTime="False"/>
@@ -59,20 +59,20 @@
                     <Button x:Name="MoreButton" Style="{StaticResource QuietButton}" Click="More_Click" Margin="0,0,0,8" VerticalAlignment="Center" AutomationProperties.Name="Session settings"
                             ToolTip="The mode a session on this project starts with, and how long it is">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="MoreText" Text="Session settings" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock x:Name="MoreText" Text="Session settings" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                             <TextBlock x:Name="MoreChevron" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="7,0,0,0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </StackPanel>
                     </Button>
                 </WrapPanel>
                 <WrapPanel x:Name="MorePanel" Visibility="Collapsed" Margin="0,2,0,4">
                     <StackPanel Orientation="Horizontal" Margin="0,0,20,8">
-                        <TextBlock Text="Starts in" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Starts in" FontSize="14" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <ComboBox x:Name="ModeCombo" DisplayMemberPath="Name" Width="170" AutomationProperties.Name="Linked mode" SelectionChanged="Field_Changed"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,20,8">
-                        <TextBlock Text="Usual length" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Usual length" FontSize="14" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBox x:Name="BudgetBox" Width="66" AutomationProperties.Name="Session length in minutes" TextChanged="Field_Changed"/>
-                        <TextBlock Text="minutes" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock Text="minutes" FontSize="14" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     </StackPanel>
                 </WrapPanel>
             </StackPanel>
@@ -81,10 +81,10 @@
             <StackPanel Grid.Row="1" Margin="24,10,24,0">
                 <DockPanel>
                     <Button x:Name="FoldButton" DockPanel.Dock="Right" Style="{StaticResource GhostIconButton}" Padding="7,6" Click="Fold_Click">
-                        <TextBlock x:Name="FoldGlyph" Style="{StaticResource IconGlyph}" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock x:Name="FoldGlyph" Style="{StaticResource IconGlyph}" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                     </Button>
                     <Button x:Name="HideDoneButton" DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Click="HideDone_Click" VerticalAlignment="Center">
-                        <TextBlock x:Name="HideDoneText" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock x:Name="HideDoneText" FontSize="14" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                     </Button>
                     <!-- One line of text, so the two sizes stand on the same baseline. -->
                     <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run Text="Steps" FontFamily="{DynamicResource HeadingFont}" FontWeight="{DynamicResource HeadingFontWeight}" FontSize="17"/><Run Text="   "/><Run x:Name="ProgressText" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}"/></TextBlock>
@@ -105,7 +105,7 @@
                             <Button x:Name="SaveButton" Content="Save" MinWidth="86" Style="{DynamicResource AccentButton}" Click="Save_Click" ToolTip="Ctrl + S"/>
                         </StackPanel>
                         <StackPanel x:Name="UndoRow" Orientation="Horizontal" Visibility="Hidden">
-                            <TextBlock x:Name="UndoText" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" MaxWidth="290" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="UndoText" FontSize="14" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" MaxWidth="290" TextTrimming="CharacterEllipsis"/>
                             <Button Style="{StaticResource QuietButton}" Content="Undo" Foreground="{DynamicResource AccentBrush}" Margin="6,0,0,0" Click="Undo_Click" AutomationProperties.Name="Undo"/>
                         </StackPanel>
                     </DockPanel>

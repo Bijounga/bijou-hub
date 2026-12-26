@@ -5,14 +5,14 @@
         ResizeMode="NoResize" ShowInTaskbar="False" Background="{DynamicResource BgBrush}">
     <StackPanel Margin="20,18,20,18">
         <TextBlock Text="Switch your Key Light on when a session starts in a mode that has it ticked. It talks to the light over your home network; nothing goes online."
-                   TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,14"/>
+                   TextWrapping="Wrap" FontSize="13.5" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,14"/>
 
-        <TextBlock Text="LIGHT'S ADDRESS" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,4"/>
+        <TextBlock Text="LIGHT'S ADDRESS" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,4"/>
         <DockPanel>
             <Button x:Name="FindButton" Content="Find my light" DockPanel.Dock="Right" Padding="12,6" Margin="8,0,0,0" Click="Find_Click" AutomationProperties.Name="Find my light"/>
             <TextBox x:Name="AddressBox" AutomationProperties.AutomationId="AddressBox" AutomationProperties.Name="Light address" Padding="8,6"/>
         </DockPanel>
-        <TextBlock x:Name="StatusText" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedTextBrush}"
+        <TextBlock x:Name="StatusText" FontSize="13.5" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedTextBrush}"
                    Text="Press Find my light, or type its address (like 192.168.1.40)."/>
 
         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">

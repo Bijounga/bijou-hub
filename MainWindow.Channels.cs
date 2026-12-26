@@ -220,7 +220,7 @@ public partial class MainWindow
 
         var add = new Button
         {
-            Content = new TextBlock { Text = _channels.Count == 0 ? "＋  Group projects by channel" : "＋", FontSize = 12, Margin = new Thickness(2, 2, 2, 2) },
+            Content = new TextBlock { Text = _channels.Count == 0 ? "＋  Group projects by channel" : "＋", FontSize = 13.5, Margin = new Thickness(2, 2, 2, 2) },
             Cursor = Cursors.Hand,
             Focusable = false,
             Margin = new Thickness(0, 0, 8, 8),
@@ -238,15 +238,15 @@ public partial class MainWindow
         var parts = new StackPanel { Orientation = Orientation.Horizontal };
         if (color != null)
             parts.Children.Add(new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, Fill = (Brush)new BrushConverter().ConvertFromString(color)! });
-        var name = new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = label, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center };
         name.SetResourceReference(TextBlock.ForegroundProperty, selected ? "AccentBrush" : "TextBrush");
         parts.Children.Add(name);
-        var number = new TextBlock { Text = count.ToString(), FontSize = 11, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var number = new TextBlock { Text = count.ToString(), FontSize = 13, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         number.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
         parts.Children.Add(number);
         if (behind > 0)
         {
-            var warn = new TextBlock { Text = $"{behind} behind", FontSize = 10, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var warn = new TextBlock { Text = $"{behind} behind", FontSize = 12.5, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             warn.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
             parts.Children.Add(warn);
         }

@@ -12,6 +12,7 @@ public partial class ReminderWindow : Window
     public ReminderWindow(string task, string when, string done = "Done", string snooze = "Snooze 10 min")
     {
         InitializeComponent();
+        BijouHub.Services.UiScale.Fit(this);
         TaskText.Text = task;
         WhenText.Text = when;
         DoneButton.Content = done;

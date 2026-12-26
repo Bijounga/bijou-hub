@@ -9,10 +9,9 @@ namespace BijouHub.Services;
 /// </summary>
 public static class ThemeService
 {
-    // Order is the order the Theme window lists them in.
     public static readonly string[] ThemeNames =
     {
-        "Dark", "Midnight", "Scholar", "Light", "HighContrast", "Monochrome",
+        "Scholar", "ScholarDark", "Midnight", "GlassLight", "GlassDark", "Light", "Dark", "Monochrome", "Editorial", "HighContrast",
         "Aero", "AeroDark", "Aqua", "Dos", "Vaporwave",
         "Y2kChrome", "Y2kGunmetal", "Studio", "DoodleClub", "Fable", "Fantasy", "NervClassic"
     };
@@ -21,7 +20,7 @@ public static class ThemeService
     // matching light/dark native window titlebar (see DarkTitleBar.Apply).
     private static readonly HashSet<string> LightThemes = new()
     {
-        "Light", "Scholar", "Aero", "Aqua", "Dos", "Vaporwave", "Y2kChrome", "DoodleClub", "Fable"
+        "Light", "Scholar", "GlassLight", "Editorial", "Aero", "Aqua", "Dos", "Vaporwave", "Y2kChrome", "DoodleClub", "Fable"
     };
 
     // Which control-template set (Styles/*.xaml) each theme pairs with; unlisted themes use
@@ -32,6 +31,10 @@ public static class ThemeService
         ["Midnight"] = "ControlsFx",
         ["Light"] = "ControlsFx",
         ["Scholar"] = "ControlsFx",
+        ["ScholarDark"] = "ControlsFx",
+        ["GlassLight"] = "ControlsFx",
+        ["GlassDark"] = "ControlsFx",
+        ["Editorial"] = "ControlsFx",
         ["Aero"] = "ControlsFx",
         ["AeroDark"] = "ControlsFx",
         ["Aqua"] = "ControlsFx",

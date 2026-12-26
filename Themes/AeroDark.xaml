@@ -104,4 +104,8 @@
     <LinearGradientBrush x:Key="PopoutScreenBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0A1628" Offset="0"/><GradientStop Color="#030812" Offset="1"/></LinearGradientBrush>
     <DropShadowEffect x:Key="TimerGlow" x:Shared="False" Color="#3EF0C4" BlurRadius="16" ShadowDepth="0" Opacity="0.6" Direction="270"/>
     <FontFamily x:Key="TimerFont">Corbel</FontFamily>
+    <CornerRadius x:Key="TileRadius">14</CornerRadius>
+    <CornerRadius x:Key="RowRadius">12</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">13</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">11</CornerRadius>
 </ResourceDictionary>

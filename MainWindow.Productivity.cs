@@ -56,7 +56,9 @@ public partial class MainWindow
         {
             tab.SetResourceReference(ForegroundProperty, view == _dayView ? "TextBrush" : "MutedTextBrush");
             tab.FontWeight = view == _dayView ? FontWeights.SemiBold : FontWeights.Normal;
+            tab.FontSize = 14;
         }
+        MoveDayPill();
 
         var planned = _dailyGoals.Count(g => g.Due == TomorrowKey && !g.Done);
         var later = _dailyGoals.Count(g => g.IsPlannedAfter(TomorrowKey) && !g.Done);
@@ -73,6 +75,10 @@ public partial class MainWindow
         };
     }
 
+    // The highlight slides under the tab that's picked, once it's been laid out.
+    private void MoveDayPill() => Dispatcher.BeginInvoke(() =>
+        Motion.MoveTo(DayTabPill, _dayView switch { DayView.Tomorrow => DayTomorrowTab, DayView.Upcoming => DayUpcomingTab, _ => DayTodayTab }, DayTabs, across: true), DispatcherPriority.Loaded);
+
     private void MoveGoalToDay(DailyGoal goal, bool tomorrow)
     {
         SetMyDay(goal, !tomorrow);
@@ -84,8 +90,8 @@ public partial class MainWindow
     // ---------- Daily target ----------
 
     private int? _dailyTargetMinutes;
-    private const double RingSize = 54;
-    private const double RingThickness = 5;
+    private const double RingSize = 104;
+    private const double RingThickness = 10;
 
     // A study session still ticks on the timer, but its time isn't part of the day's work.
     private int TodayWorkedSeconds => TodayLoggedSeconds() + (IsSessionActive && _activeMode?.IsStudy != true ? _activeSeconds : 0);
@@ -95,6 +101,8 @@ public partial class MainWindow
     {
         var seconds = TodayWorkedSeconds;
         HomeTodayText.Text = FormatSpan(seconds);
+        var (done1, all) = (_dailyGoals.Count(g => g.Done), _dailyGoals.Count(g => g.Done || OnMyDay(g)));
+        SetLine(HomeTasksText, all == 0 ? null : done1 == all ? $"All {all} tasks done" : $"{done1} of {all} tasks done");
 
         if (_dailyTargetMinutes is not int target)
         {
@@ -143,11 +151,11 @@ public partial class MainWindow
         _ringSweep.Start();
     }
 
-    private static Geometry? RingArc(double fraction)
+    private static Geometry? RingArc(double fraction, double size = RingSize, double thickness = RingThickness)
     {
         if (fraction <= 0) return null;
-        var radius = (RingSize - RingThickness) / 2;
-        var center = RingSize / 2;
+        var radius = (size - thickness) / 2;
+        var center = size / 2;
         if (fraction >= 0.9999) return new EllipseGeometry(new Point(center, center), radius, radius);
 
         var angle = fraction * 2 * Math.PI;

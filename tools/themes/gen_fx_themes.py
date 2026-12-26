@@ -179,6 +179,7 @@ THEMES["Aero"] = dict(blurb="Frutiger Aero — frosted glass over the sky, gloss
     solid("TimerTextBrush", "#8CF04A"), solid("TimerScreenInkBrush", "#A9D4FF"),
     lin("PopoutScreenBrush", [("#0F3A7A", 0), ("#07204A", 1)]),
     shadow("TimerGlow", "#8CF04A", 14, 0, 0.55), font("TimerFont", "Segoe UI"),
+    solid("TileEdgeBrush", a("#FFFFFF", 0.95)), shadow("TileShadow", "#0A2846", 12, 3, 0.12),
 ])
 
 # ------------------------------------------------------------------ Frutiger Aero Dark
@@ -267,6 +268,7 @@ THEMES["Aqua"] = dict(blurb="Frutiger Aqua — the underwater side of Aero: ligh
     solid("TimerTextBrush", "#FF8A6A"), solid("TimerScreenInkBrush", "#9FE8F0"),
     lin("PopoutScreenBrush", [("#04475E", 0), ("#011A26", 1)]),
     shadow("TimerGlow", "#FF8A6A", 14, 0, 0.55), font("TimerFont", "Candara"),
+    solid("TileEdgeBrush", a("#FFFFFF", 0.95)), shadow("TileShadow", "#04466E", 12, 3, 0.12), font("NumberFont", "Candara, Segoe UI"),
 ])
 
 # ------------------------------------------------------------------ MS-DOS (Windows 95)
@@ -308,6 +310,7 @@ THEMES["Dos"] = dict(blurb="MS-DOS — Windows 95 plates over the clouds: bevels
     thick("TimerScreenBorderThickness", "2"), thick("TimerScreenPadding", "18,4,18,6"),
     solid("TimerTextBrush", "#C0C0C0"), solid("TimerScreenInkBrush", "#808080"), solid("PopoutScreenBrush", "#000000"),
     font("TimerFont", "Lucida Console, Consolas"), weight("TimerFontWeight", "Normal"),
+    solid("SegmentThumbBrush", "#FFFFFF"), solid("SegmentTrackBrush", "#A8A8A8"), solid("SegmentThumbEdgeBrush", "#000000"), solid("PickedBrush", "#C9CCE6"), font("NumberFont", "Tahoma"),
 ])
 
 # ------------------------------------------------------------------ Vaporwave
@@ -355,6 +358,7 @@ THEMES["Vaporwave"] = dict(blurb="Vaporwave — pastel Win98 windows over a suns
     corner("TimerScreenRadius", "4"), thick("TimerScreenPadding", "26,8,26,10"),
     solid("TimerTextBrush", "#FF71CE"), solid("TimerScreenInkBrush", "#FFB8EE"), solid("PopoutScreenBrush", "#150426"),
     shadow("TimerGlow", "#FF4FD8", 16, 0, 0.8), font("TimerFont", "Trebuchet MS"), weight("TimerFontWeight", "Bold"),
+    solid("TileEdgeBrush", "#D9A8F0"), font("NumberFont", "Trebuchet MS"),
 ])
 
 
@@ -521,6 +525,7 @@ THEMES["DoodleClub"] = dict(blurb="Doodle Club — Bijou Doodle's blue doodle wa
     solid("TimerScreenBrush", "#FFFFFF"), solid("TimerScreenEdgeBrush", "#27283B"), thick("TimerScreenBorderThickness", "2.5"),
     corner("TimerScreenRadius", "12"), thick("TimerScreenPadding", "22,2,22,6"),
     solid("TimerTextBrush", "#1F5FBF"), font("TimerFont", "Comic Sans MS"), weight("TimerFontWeight", "Bold"),
+    solid("TileEdgeBrush", "#26263F"), thick("TileEdgeThickness", "2"),
 ])
 
 # ------------------------------------------------------------------ Fable (new art direction)
@@ -560,6 +565,7 @@ THEMES["Fable"] = dict(blurb="Fable — a storybook on aged parchment: sepia ink
     lin("ProgressFillBrush", [("#B54040", 0), ("#8A2222", 1)]),
     solid("TimerTextBrush", "#8E2424"), font("TimerFont", "Palatino Linotype"), weight("TimerFontWeight", "Bold"),
     shadow("TimerGlow", "#FFF6DA", 0, 1, 0.9, 270),
+    font("NumberFont", "Palatino Linotype, Georgia"),
 ])
 
 # ------------------------------------------------------------------ Earthen (Fantasy key; new art direction)
@@ -599,6 +605,7 @@ THEMES["Fantasy"] = dict(blurb="Earthen — a candlelit tavern: dark oak, worn l
     lin("ProgressFillBrush", [("#F5DA88", 0), ("#D4AF37", 0.5), ("#A88224", 1)]),
     solid("TimerTextBrush", "#EBC862"), font("TimerFont", "Constantia"), weight("TimerFontWeight", "Bold"),
     shadow("TimerGlow", "#FFA030", 22, 0, 0.55),
+    font("NumberFont", "Palatino Linotype, Georgia"),
 ])
 
 # ------------------------------------------------------------------ MacBook Light (Light key; new art direction)
@@ -631,6 +638,7 @@ THEMES["Light"] = dict(blurb="MacBook Light — a soft macOS desktop: frosted wh
     solid("FxThumbBrush", a("#000000", 0.35)),
     solid("ProgressFillBrush", "#0A64C8"),
     font("TimerFont", "Segoe UI"), weight("TimerFontWeight", "Light"),
+    shadow("TileShadow", "#000000", 14, 3, 0.07),
 ])
 
 # ------------------------------------------------------------------ Scholar (new art direction)
@@ -667,6 +675,7 @@ THEMES["Scholar"] = dict(blurb="Scholar — clean paper on a green desk: near-bl
     lin("ProgressFillBrush", [("#B07A10", 0), ("#D39A2C", 1)], "0,0", "1,0"),
     font("TimerFont", "Segoe UI Variable Display, Segoe UI"), weight("TimerFontWeight", "SemiBold"),
     vis("GoalBarVisibility", False), corner("GoalCardRadius", "9"),
+    shadow("TileShadow", "#10201A", 14, 3, 0.07),
 ])
 
 # ------------------------------------------------------------------ Midnight (new art direction)
@@ -702,6 +711,149 @@ THEMES["Midnight"] = dict(blurb="Midnight — a quiet night sky with a teal auro
 ])
 
 
+# ------------------------------------------------------------------ Scholar Dark
+THEMES["ScholarDark"] = dict(blurb="Scholar Dark — the same reading room at night: deep ink green, ivory words, a lighter pine to act on, brass for progress and stars.", res=[
+    *tokens("#0E1713", "#111C17", "#17241E", "#22332B", "#EFEBDD", "#A9B5AB", "#7F8D84", "#2E4037", "#22322A",
+            "#7CC9A5", "#D9A441", "#D98AA6", "#F08A78", "#8FD08A", "Segoe UI Variable Text, Segoe UI",
+            heading="Sitka Heading, Georgia", radius=9),
+    weight("HeadingFontWeight", "Bold"),
+    color("TitleBarColor", "#0A1712"), color("TitleBarTextColor", "#EFEBDD"),
+    image("WallpaperBrush", "scholardark.jpg"),
+    thick("ShellPadding", "10,4,10,10"), thick("SidebarMargin", "0,0,10,0"),
+    solid("SidebarBrush", "#101A15"), solid("SidebarEdgeBrush", a("#BFE3D0", 0.09)),
+    solid("ContentBrush", "#0F1814"), solid("ContentEdgeBrush", a("#BFE3D0", 0.09)),
+    corner("PanelRadius", "12"), corner("PanelTopRadius", "11,11,0,0"),
+    shadow("PanelShadow", "#000000", 28, 8, 0.45),
+    solid("SidebarHeaderEdgeBrush", "#00000000"), thick("SidebarHeaderBorderThickness", "0"), solid("SidebarHeaderInkBrush", "#EFEBDD"),
+    solid("FxBtnBrush", "#1C2B24"), solid("FxBtnEdgeBrush", "#35493F"), corner("FxBtnRadius", "8"),
+    corner("FxTileRadius", "10"), solid("FxBtnInkBrush", "#EFEBDD"), solid("FxBtnSheenBrush", a("#FFFFFF", 0.05)),
+    shadow("FxBtnShadow", "#000000", 3, 1, 0.30), shadow("FxBtnHoverEffect", "#000000", 8, 2, 0.45),
+    solid("FxHoverWashBrush", a("#7CC9A5", 0.08)), solid("FxPressWashBrush", a("#000000", 0.22)),
+    lin("FxPrimaryBrush", [("#1F7455", 0), ("#195F45", 1)]), solid("FxPrimaryEdgeBrush", "#2F8A67"),
+    solid("FxPrimaryInkBrush", "#FBF7E9"), shadow("FxPrimaryShadow", "#000000", 6, 2, 0.4),
+    shadow("FxPrimaryHoverEffect", "#2F8A67", 12, 0, 0.5),
+    solid("FxRowBrush", a("#FFFFFF", 0.0)), solid("FxRowEdgeBrush", "#00000000"), corner("FxRowRadius", "8"),
+    solid("FxRowHoverBrush", a("#CFEBDC", 0.06)),
+    solid("FxSelectedBrush", "#1D6A4D"), solid("FxSelectedEdgeBrush", "#2A8060"), solid("FxSelectedInkBrush", "#FBF7E9"),
+    solid("FxFieldBrush", "#0F1915"), solid("FxFieldEdgeBrush", "#3A4F44"), corner("FxFieldRadius", "8"),
+    solid("FxFieldInkBrush", "#EFEBDD"), solid("FxFieldFocusBrush", "#7CC9A5"), shadow("FxFieldFocusGlow", "#7CC9A5", 6, 0, 0.3),
+    solid("FxPopupBrush", "#17241E"), solid("FxPopupEdgeBrush", "#35493F"), corner("FxPopupRadius", "10"),
+    shadow("FxPopupShadow", "#000000", 24, 8, 0.55),
+    solid("FxCheckBrush", "#0F1915"), solid("FxCheckEdgeBrush", "#6C8176"), corner("FxCheckRadius", "5"),
+    solid("FxCheckOnBrush", "#237B5B"), solid("FxCheckOnEdgeBrush", "#2F8A67"), solid("FxCheckMarkBrush", "#FBF7E9"),
+    solid("FxThumbBrush", a("#EFEBDD", 0.26)),
+    lin("ProgressFillBrush", [("#C28A22", 0), ("#E2B355", 1)], "0,0", "1,0"),
+    font("TimerFont", "Segoe UI Variable Display, Segoe UI"), weight("TimerFontWeight", "SemiBold"),
+    vis("GoalBarVisibility", False), corner("GoalCardRadius", "9"),
+])
+
+
+# ------------------------------------------------------------------ Liquid Glass (from Bijou Studio's handoff; photos CC0)
+def liquid(dark):
+    """Neutral glass over a real photo. The panels are cut out of a blurred copy of the same photo that sits
+    exactly behind them (GlassBrush, drawn by the main window), so they read as glass and never see-through.
+    Blue only where it means something."""
+    w = lambda x: a("#FFFFFF", x)
+    name = "glassdark" if dark else "glasslight"
+    ink = "#F5F5F7" if dark else "#1D1D1F"
+    blue = "#6CB8FF" if dark else "#0059B8"
+    toks = (tokens("#14171D", "#191C23", a("#FFFFFF", 0.10), a("#FFFFFF", 0.16), ink, "#CBCBD2", "#B4B4BC", w(0.20), w(0.10),
+                   blue, "#FFB340", "#FF7EB0", "#FF9A91", "#5FD97E", "Segoe UI Variable Text, Segoe UI", heading="Segoe UI Variable Display, Segoe UI", radius=12)
+            if dark else
+            tokens("#E9EEF3", "#F3F6F9", a("#FFFFFF", 0.62), a("#FFFFFF", 0.86), ink, "#3D3D42", "#55555B", a("#000000", 0.14), a("#000000", 0.08),
+                   blue, "#8A4B00", "#B0195F", "#B3141B", "#0F5E29", "Segoe UI Variable Text, Segoe UI", heading="Segoe UI Variable Display, Segoe UI", radius=12))
+    rim = ([(w(0.62), 0), (w(0.14), 0.24), (w(0.05), 0.5), (w(0.12), 0.76), (w(0.42), 1)] if dark
+           else [(w(1), 0), (w(0.62), 0.24), (w(0.35), 0.5), (w(0.6), 0.76), (w(1), 1)])
+    return [
+        *toks,
+        weight("HeadingFontWeight", "SemiBold"),
+        color("TitleBarColor", "#2B2D33" if dark else "#AEC3D8"), color("TitleBarTextColor", ink),
+        image("WallpaperBrush", name + ".jpg"), image("GlassBrush", name + "-blur.jpg"),
+        thick("ShellPadding", "14,8,14,14"), thick("SidebarMargin", "0,0,14,0"),
+        lin("SidebarBrush", ([(a("#12141A", 0.50), 0), (a("#12141A", 0.40), 1)] if dark else [(w(0.66), 0), (w(0.54), 1)]), "0,0", "0.4,1"),
+        lin("ContentBrush", ([(a("#12141A", 0.48), 0), (a("#12141A", 0.40), 1)] if dark else [(w(0.58), 0), (w(0.46), 1)]), "0,0", "0.4,1"),
+        lin("SidebarEdgeBrush", rim, "0,0", "1,1"), lin("ContentEdgeBrush", rim, "0,0", "1,1"),
+        thick("SidebarBorderThickness", "1.5"), thick("ContentBorderThickness", "1.5"),
+        corner("PanelRadius", "20"), corner("PanelTopRadius", "18,18,0,0"),
+        solid("SidebarHeaderEdgeBrush", "#00000000"), thick("SidebarHeaderBorderThickness", "0"), solid("SidebarHeaderInkBrush", ink),
+        lin("TileBrush", ([(w(0.11), 0), (w(0.065), 0.5), (w(0.085), 1)] if dark else [(w(0.74), 0), (w(0.56), 0.5), (w(0.64), 1)]), "0,0", "0.6,1"),
+        lin("TileEdgeBrush", rim, "0,0", "1,1"), thick("TileEdgeThickness", "1.5"),
+        corner("TileRadius", "18"), corner("RowRadius", "11"), corner("SegmentRadius", "13"), corner("SegmentThumbRadius", "10"),
+        solid("SegmentTrackBrush", a("#767680", 0.30 if dark else 0.16)), solid("SegmentThumbBrush", w(0.22 if dark else 0.96)),
+        solid("PickedBrush", a("#0A84FF", 0.26 if dark else 0.15)),
+        lin("FxBtnBrush", [(w(0.17), 0), (w(0.09), 1)] if dark else [(w(0.92), 0), (w(0.66), 1)]),
+        lin("FxBtnEdgeBrush", [(w(0.34), 0), (w(0.12), 1)] if dark else [(a("#000000", 0.10), 0), (a("#000000", 0.17), 1)]),
+        corner("FxBtnRadius", "12"), corner("FxTileRadius", "16"), solid("FxBtnInkBrush", ink), solid("FxBtnSheenBrush", w(0.10 if dark else 1)),
+        solid("FxHoverWashBrush", w(0.10) if dark else a("#000000", 0.035)), solid("FxPressWashBrush", a("#000000", 0.24 if dark else 0.08)),
+        lin("FxPrimaryBrush", [("#1B7FE6", 0), ("#0A66CC", 1)]), lin("FxPrimaryEdgeBrush", [(w(0.55), 0), (w(0.16), 1)]), solid("FxPrimaryInkBrush", "#FFFFFF"),
+        shadow("FxPrimaryShadow", "#003C80", 8, 2, 0.32), shadow("FxPrimaryHoverEffect", "#0A66CC", 14, 1, 0.5),
+        solid("FxRowBrush", "#00FFFFFF"), solid("FxRowEdgeBrush", "#00000000"), corner("FxRowRadius", "11"),
+        solid("FxRowHoverBrush", w(0.08) if dark else a("#000000", 0.05)),
+        solid("FxSelectedBrush", a("#0A84FF", 0.34 if dark else 0.17)), solid("FxSelectedEdgeBrush", a("#0A84FF", 0.65 if dark else 0.45)), solid("FxSelectedInkBrush", ink),
+        solid("FxFieldBrush", a("#0B0D11", 0.45) if dark else w(0.82)), solid("FxFieldEdgeBrush", w(0.24) if dark else a("#000000", 0.18)), corner("FxFieldRadius", "11"),
+        solid("FxFieldInkBrush", ink), solid("FxFieldFocusBrush", blue), shadow("FxFieldFocusGlow", "#0A84FF", 8, 0, 0.35),
+        solid("FxPopupBrush", "#23262D" if dark else "#F8FAFC"), solid("FxPopupEdgeBrush", w(0.22) if dark else a("#000000", 0.12)), corner("FxPopupRadius", "12"),
+        shadow("FxPopupShadow", "#000000", 24, 8, 0.5 if dark else 0.22),
+        solid("FxCheckBrush", a("#0B0D11", 0.40) if dark else w(0.90)), solid("FxCheckEdgeBrush", w(0.50) if dark else a("#000000", 0.42)), corner("FxCheckRadius", "6"),
+        solid("FxCheckOnBrush", "#0F73DB"), solid("FxCheckOnEdgeBrush", "#0F73DB"), solid("FxCheckMarkBrush", "#FFFFFF"),
+        solid("FxThumbBrush", w(0.34) if dark else a("#000000", 0.30)),
+        solid("ProgressFillBrush", "#4AA8FF" if dark else "#0068D6"),
+        solid("SearchFieldBrush", "#00000000"),
+        font("NumberFont", "Segoe UI Variable Display, Segoe UI"), font("TimerFont", "Segoe UI Variable Display, Segoe UI"), weight("TimerFontWeight", "SemiBold"),
+        solid("TimerTextBrush", ink), vis("GoalBarVisibility", False), corner("GoalCardRadius", "12"),
+    ]
+
+
+THEMES["GlassLight"] = dict(blurb="Liquid Glass — neutral glass over Emerald Bay, a thick lit rim, blue only where it means something.", res=liquid(False))
+THEMES["GlassDark"] = dict(blurb="Liquid Glass Dark — the same glass at dusk.", res=liquid(True))
+
+# ------------------------------------------------------------------ Editorial (new art direction)
+THEMES["Editorial"] = dict(blurb="Editorial — a magazine page: off-white paper, black rules, heavy condensed headlines and one red.", res=[
+    *tokens("#F1F0EC", "#F1F0EC", "#FFFFFF", "#E6E4DD", "#0A0A0A", "#4B4A46", "#6A6862", "#0A0A0A", "#CFCCC3",
+            "#C42B08", "#8A5A00", "#A3194F", "#B00020", "#1D6B35", "Segoe UI Variable Text, Segoe UI",
+            heading="Bahnschrift SemiBold Condensed, Impact", radius=0),
+    weight("HeadingFontWeight", "SemiBold"),
+    color("TitleBarColor", "#F1F0EC"), color("TitleBarTextColor", "#0A0A0A"),
+    solid("WallpaperBrush", "#F1F0EC"),
+    thick("ShellPadding", "0"), thick("SidebarMargin", "0"),
+    solid("SidebarBrush", "#F1F0EC"), solid("SidebarEdgeBrush", "#0A0A0A"), thick("SidebarBorderThickness", "0,3,3,0"),
+    solid("ContentBrush", "#F1F0EC"), solid("ContentEdgeBrush", "#0A0A0A"), thick("ContentBorderThickness", "0,3,0,0"),
+    corner("PanelRadius", "0"), corner("PanelTopRadius", "0"),
+    solid("SidebarHeaderEdgeBrush", "#0A0A0A"), thick("SidebarHeaderBorderThickness", "0"), solid("SidebarHeaderInkBrush", "#0A0A0A"),
+    # A heavy rule over every tile, like the sections of a page.
+    solid("TileBrush", "#FFFFFF"), solid("TileEdgeBrush", "#0A0A0A"), thick("TileEdgeThickness", "0,4,0,0"),
+    solid("SegmentTrackBrush", "#E0DDD4"), solid("SegmentThumbBrush", "#FFFFFF"), solid("PickedBrush", "#EFE3DD"),
+    solid("FxBtnBrush", "#FFFFFF"), solid("FxBtnEdgeBrush", "#0A0A0A"), thick("FxBtnBorderThickness", "1.5"), corner("FxBtnRadius", "0"),
+    corner("FxTileRadius", "0"), solid("FxBtnInkBrush", "#0A0A0A"),
+    solid("FxHoverWashBrush", a("#0A0A0A", 0.07)), solid("FxPressWashBrush", a("#0A0A0A", 0.16)),
+    solid("FxPrimaryBrush", "#C42B08"), solid("FxPrimaryEdgeBrush", "#C42B08"), solid("FxPrimaryInkBrush", "#FFFFFF"),
+    solid("FxRowBrush", "#00FFFFFF"), solid("FxRowEdgeBrush", "#00000000"), corner("FxRowRadius", "0"),
+    solid("FxRowHoverBrush", a("#0A0A0A", 0.07)),
+    solid("FxSelectedBrush", "#0A0A0A"), solid("FxSelectedEdgeBrush", "#0A0A0A"), solid("FxSelectedInkBrush", "#FFFFFF"),
+    solid("FxFieldBrush", "#FFFFFF"), solid("FxFieldEdgeBrush", "#0A0A0A"), thick("FxFieldBorderThickness", "1.5"), corner("FxFieldRadius", "0"),
+    solid("FxFieldInkBrush", "#0A0A0A"), solid("FxFieldFocusBrush", "#C42B08"),
+    solid("FxPopupBrush", "#FFFFFF"), solid("FxPopupEdgeBrush", "#0A0A0A"), corner("FxPopupRadius", "0"),
+    shadow("FxPopupShadow", "#000000", 0, 4, 0.25, 315),
+    solid("FxCheckBrush", "#FFFFFF"), solid("FxCheckEdgeBrush", "#0A0A0A"), corner("FxCheckRadius", "0"),
+    solid("FxCheckOnBrush", "#0A0A0A"), solid("FxCheckOnEdgeBrush", "#0A0A0A"), solid("FxCheckMarkBrush", "#FFFFFF"),
+    solid("FxThumbBrush", "#0A0A0A"), corner("FxThumbRadius", "0"),
+    solid("ProgressFillBrush", "#0A0A0A"),
+    double("PageTitleSize", 48), double("LeadTitleSize", 46), double("BigNumberSize", 44),
+    font("NumberFont", "Bahnschrift SemiBold Condensed, Impact"), font("TimerFont", "Bahnschrift SemiBold Condensed, Impact"), weight("TimerFontWeight", "SemiBold"),
+    solid("TimerTextBrush", "#0A0A0A"), vis("GoalBarVisibility", False), corner("GoalCardRadius", "0"),
+])
+
+
+def tiles(res):
+    """The tile, row and tab shapes, from the theme's own roundness, for whatever it doesn't say itself."""
+    has = lambda k: any(f'x:Key="{k}"' in r for r in res)
+    r = int(next(x for x in res if 'x:Key="CornerRadiusBase"' in x).split(">")[1].split("<")[0])
+    for k, v in (("TileRadius", r + 2 if r > 4 else r), ("RowRadius", r), ("SegmentRadius", r + 1 if r else 0), ("SegmentThumbRadius", max(r - 1, 0))):
+        if not has(k):
+            res.append(corner(k, v))
+    return res
+
+
 def write(name, spec):
     body = "\n    ".join(spec["res"])
     xml = f"""<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -720,5 +872,6 @@ def write(name, spec):
 
 
 for name, spec in THEMES.items():
+    tiles(spec["res"])
     write(name, spec)
     print(f"{name}: {len(spec['res'])} resources")

@@ -90,4 +90,9 @@
     <SolidColorBrush x:Key="ProgressFillBrush" Color="#0A64C8"/>
     <FontFamily x:Key="TimerFont">Segoe UI</FontFamily>
     <FontWeight x:Key="TimerFontWeight">Light</FontWeight>
+    <DropShadowEffect x:Key="TileShadow" x:Shared="False" Color="#000000" BlurRadius="14" ShadowDepth="3" Opacity="0.07" Direction="270"/>
+    <CornerRadius x:Key="TileRadius">10</CornerRadius>
+    <CornerRadius x:Key="RowRadius">8</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">9</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">7</CornerRadius>
 </ResourceDictionary>

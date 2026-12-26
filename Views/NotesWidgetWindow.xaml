@@ -21,7 +21,7 @@
                 <Button DockPanel.Dock="Right" Click="Close_Click" Focusable="False" Cursor="Hand" ToolTip="Hide this widget"
                         AutomationProperties.Name="Close notes widget">
                     <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6,2"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Button.Template>
-                    <TextBlock Text="✕" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
+                    <TextBlock Text="✕" FontSize="13" Foreground="{DynamicResource MutedTextBrush}"/>
                 </Button>
                 <Button x:Name="BiggerButton" DockPanel.Dock="Right" Focusable="False" Cursor="Hand" ToolTip="Bigger text (Ctrl +)"
                         AutomationProperties.Name="Bigger text">
@@ -31,11 +31,11 @@
                 <Button x:Name="SmallerButton" DockPanel.Dock="Right" Focusable="False" Cursor="Hand" ToolTip="Smaller text (Ctrl −)"
                         AutomationProperties.Name="Smaller text">
                     <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="5,1"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Button.Template>
-                    <TextBlock Text="A−" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"/>
+                    <TextBlock Text="A−" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}"/>
                 </Button>
-                <TextBlock x:Name="SavedText" DockPanel.Dock="Right" FontSize="10" VerticalAlignment="Center" Margin="0,0,6,0"
+                <TextBlock x:Name="SavedText" DockPanel.Dock="Right" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
                            Foreground="{DynamicResource MutedTextBrush}"/>
-                <TextBlock Text="NOTES" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"/>
+                <TextBlock Text="Notes" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"/>
             </DockPanel>
 
             <TextBox x:Name="NotesBox" Grid.Row="1" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" VerticalContentAlignment="Top"

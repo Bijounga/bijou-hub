@@ -101,4 +101,9 @@
     <FontFamily x:Key="TimerFont">Palatino Linotype</FontFamily>
     <FontWeight x:Key="TimerFontWeight">Bold</FontWeight>
     <DropShadowEffect x:Key="TimerGlow" x:Shared="False" Color="#FFF6DA" BlurRadius="0" ShadowDepth="1" Opacity="0.9" Direction="270"/>
+    <FontFamily x:Key="NumberFont">Palatino Linotype, Georgia</FontFamily>
+    <CornerRadius x:Key="TileRadius">4</CornerRadius>
+    <CornerRadius x:Key="RowRadius">4</CornerRadius>
+    <CornerRadius x:Key="SegmentRadius">5</CornerRadius>
+    <CornerRadius x:Key="SegmentThumbRadius">3</CornerRadius>
 </ResourceDictionary>

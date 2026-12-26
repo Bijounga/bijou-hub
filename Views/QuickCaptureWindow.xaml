@@ -32,7 +32,7 @@
                 <ComboBox x:Name="ListCombo" Grid.Column="2" Width="170" Margin="12,0,0,0" VerticalAlignment="Center"
                           AutomationProperties.Name="List"/>
             </Grid>
-            <TextBlock x:Name="HintText" Text="Enter to add to today  ·  Esc to close" FontSize="11"
+            <TextBlock x:Name="HintText" Text="Enter to add to today  ·  Esc to close" FontSize="13"
                        Foreground="{DynamicResource FaintTextBrush}" Margin="36,8,0,0"/>
         </StackPanel>
     </Border>

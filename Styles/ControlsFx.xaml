@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:services="clr-namespace:BijouHub.Services">
 
     <!-- The "fx" template set — the wallpaper-and-floating-panel looks (Frutiger Aero, MS-DOS,
          Vaporwave, Y2K Chrome, ...), modelled on Bijou Footage's themes-fx.css: a wallpaper
@@ -220,6 +221,7 @@
     </ControlTemplate>
 
     <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
+        <Setter Property="services:Motion.Press" Value="True"/>
         <Setter Property="Background" Value="{DynamicResource FxPrimaryBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource FxPrimaryEdgeBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource FxPrimaryInkBrush}"/>
@@ -277,6 +279,7 @@
     <!-- ===== Text fields ===== -->
     <Style TargetType="TextBox">
         <Setter Property="FontFamily" Value="{DynamicResource BodyFont}"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Background" Value="{DynamicResource FxFieldBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource FxFieldInkBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource FxFieldEdgeBrush}"/>
@@ -371,16 +374,20 @@
                                 </ControlTemplate>
                             </ToggleButton.Template>
                         </ToggleButton>
-                        <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}"
+                        <!-- The extra margin keeps a long name clear of the arrow. -->
+                        <Grid Margin="0,0,16,0" IsHitTestVisible="False">
+                        <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                           ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
                                           Margin="{TemplateBinding Padding}" HorizontalAlignment="Left" VerticalAlignment="Center">
                             <ContentPresenter.Resources>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
                                     <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
                                 </Style>
                             </ContentPresenter.Resources>
                         </ContentPresenter>
+                        </Grid>
                         <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True"
                                Focusable="False" PopupAnimation="Slide">
                             <Grid Margin="0,2,10,12">

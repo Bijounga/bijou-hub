@@ -29,10 +29,10 @@
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,4">
-                    <TextBlock x:Name="NameText" FontSize="12" Foreground="{DynamicResource TimerScreenInkBrush}"
+                    <TextBlock x:Name="NameText" FontSize="13" Foreground="{DynamicResource TimerScreenInkBrush}"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     <TextBlock DockPanel.Dock="Right" Text="✕" Cursor="Hand" Foreground="{DynamicResource TimerScreenInkBrush}"
-                               FontSize="12" MouseLeftButtonDown="Close_Click" VerticalAlignment="Center"/>
+                               FontSize="13" MouseLeftButtonDown="Close_Click" VerticalAlignment="Center"/>
                 </DockPanel>
 
                 <Grid Grid.Row="1" Margin="0,2,0,2">
@@ -47,7 +47,7 @@
                                HorizontalAlignment="Center"/>
                 </Grid>
 
-                <TextBlock x:Name="StatusText" Grid.Row="2" FontSize="11" Foreground="{DynamicResource TimerScreenInkBrush}"
+                <TextBlock x:Name="StatusText" Grid.Row="2" FontSize="12.5" Foreground="{DynamicResource TimerScreenInkBrush}"
                            HorizontalAlignment="Center" Margin="0,0,0,8"/>
 
                 <local:SessionTaskPicker x:Name="TaskPicker" Grid.Row="3" Margin="0,0,0,10"/>
@@ -57,7 +57,7 @@
                     <Button Content="Dock" Margin="8,0,0,0" Padding="10,4" Click="Dock_Click"/>
                     <Button Margin="8,0,0,0" Padding="8,4" Click="FocusScreen_Click" ToolTip="Black out the screen and show just the timer"
                             AutomationProperties.Name="Focus screen">
-                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="13"/>
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7F4;" FontSize="14"/>
                     </Button>
                     <Button x:Name="TaskbarButton" Margin="8,0,0,0" Padding="8,4" Click="Taskbar_Click" AutomationProperties.Name="Hide taskbar">
                         <Path x:Name="TaskbarIcon" Width="14" Height="14" Stretch="Uniform" Data="M2,2.5 H14 V10.5 H2 Z M2,13.5 H14"

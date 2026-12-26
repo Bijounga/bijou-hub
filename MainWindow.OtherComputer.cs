@@ -190,7 +190,7 @@ public partial class MainWindow
         DailyNotesBox.Text = notes;
         DailyNotesBox.CaretIndex = NoteText.Caret(before, caret, notes);
         KeepScrolled(DailyNotesBox, scrolled);
-        SummarizeNotes();
+        ShowNotesHint();
     }
 
     // Until 1.53.2 the plain copy of a video's notes, which the Mac, the phone and the backup go by, left out lists,

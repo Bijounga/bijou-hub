@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
-    <Version>1.55.0</Version>
+    <Version>1.56.0</Version>
     <!-- Single-file publishes must carry WPF's native DLLs inside the exe, or it crashes at startup. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
@@ -22,7 +22,7 @@
     <Resource Include="Assets\app-icon.ico" />
     <Resource Include="Assets\Sounds\*.wav" />
     <Resource Include="Fonts\*.ttf" />
-    <Resource Include="Assets\Themes\*" />
+    <Resource Include="Assets\Themes\*" Exclude="Assets\Themes\CREDITS.txt" />
   </ItemGroup>
 
   <!-- The packed Stream Deck plugin (built by StreamDeck/build.ps1) rides inside the exe so the

@@ -23,10 +23,10 @@
             <TextBlock Grid.Row="1" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"
                        Text="A steady step toward it. Time you put in with this task picked counts."/>
 
-            <TextBlock Grid.Row="2" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="HOW MUCH"/></TextBlock>
+            <TextBlock Grid.Row="2" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="How much"/></TextBlock>
             <TextBox Grid.Row="3" x:Name="AmountBox" Margin="0,0,0,12" AutomationProperties.Name="Pace amount" ToolTip="Like 1h, 45 or 1:30"/>
 
-            <TextBlock Grid.Row="4" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="HOW OFTEN"/></TextBlock>
+            <TextBlock Grid.Row="4" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="How often"/></TextBlock>
             <ComboBox Grid.Row="5" x:Name="RhythmBox" AutomationProperties.Name="Pace rhythm"/>
 
             <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right">

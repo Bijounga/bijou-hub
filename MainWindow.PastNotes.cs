@@ -30,14 +30,14 @@ public partial class MainWindow
     private UIElement BuildPastNote(DailyPlan plan)
     {
         var day = DueText.Day(plan.Date) ?? DateTime.Today;
-        var heading = new TextBlock { Text = DayHeading(day), FontSize = 10, Margin = new Thickness(0, 0, 0, 2) };
+        var heading = new TextBlock { Text = DayHeading(day), FontSize = 12.5, Margin = new Thickness(0, 0, 0, 2) };
         heading.SetResourceReference(TextBlock.ForegroundProperty, "FaintTextBrush");
-        var text = new TextBlock { Text = plan.Notes!.Trim(), FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxHeight = 110, TextTrimming = TextTrimming.CharacterEllipsis };
+        var text = new TextBlock { Text = plan.Notes!.Trim(), FontSize = 13.5, TextWrapping = TextWrapping.Wrap, MaxHeight = 110, TextTrimming = TextTrimming.CharacterEllipsis };
         text.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
 
         var delete = new Button
         {
-            Content = new TextBlock { Text = "✕", FontSize = 11 }, Cursor = Cursors.Hand, Focusable = false, VerticalAlignment = VerticalAlignment.Top,
+            Content = new TextBlock { Text = "✕", FontSize = 13 }, Cursor = Cursors.Hand, Focusable = false, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8, 0, 0, 0), ToolTip = "Delete this note",
             Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) }
         };

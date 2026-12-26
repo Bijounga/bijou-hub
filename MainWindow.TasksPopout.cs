@@ -200,7 +200,7 @@ public partial class MainWindow
         today.Margin = new Thickness(0, 0, 6, 0);
         var full = _popoutMonth ? _popoutDay.ToString("MMMM yyyy", CultureInfo.CurrentCulture) : DayHeading(_popoutDay);
         var brief = _popoutDay.ToString(_popoutMonth ? "MMM yyyy" : "MMM d", CultureInfo.CurrentCulture);
-        var title = new TextBlock { Text = full, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        var title = new TextBlock { Text = full, FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         Themed(title, TextBlock.ForegroundProperty, "TextBrush");
         title.SizeChanged += (_, _) =>
         {
@@ -224,7 +224,7 @@ public partial class MainWindow
         var dayEntries = CalendarEntries(_popoutDay.Date, _popoutDay.Date);
         if (dayEntries.Count == 0)
         {
-            var none = new TextBlock { Text = "Nothing on this day.", FontSize = 12, Margin = new Thickness(0, _popoutMonth ? 0 : 8, 0, 0) };
+            var none = new TextBlock { Text = "Nothing on this day.", FontSize = 13, Margin = new Thickness(0, _popoutMonth ? 0 : 8, 0, 0) };
             Themed(none, TextBlock.ForegroundProperty, "MutedTextBrush");
             window.AgendaHost.Children.Add(none);
         }
@@ -244,7 +244,7 @@ public partial class MainWindow
             var selected = day == _popoutDay.Date;
             var isToday = day == DateTime.Today;
             var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-            var name = new TextBlock { Text = day.ToString("ddd", CultureInfo.CurrentCulture).Substring(0, Math.Min(3, day.ToString("ddd", CultureInfo.CurrentCulture).Length)), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center };
+            var name = new TextBlock { Text = day.ToString("ddd", CultureInfo.CurrentCulture).Substring(0, Math.Min(3, day.ToString("ddd", CultureInfo.CurrentCulture).Length)), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
             Themed(name, TextBlock.ForegroundProperty, selected ? "AccentBrush" : "MutedTextBrush");
             var number = new TextBlock { Text = day.Day.ToString(), FontSize = 14, FontWeight = isToday || selected ? FontWeights.SemiBold : FontWeights.Normal, HorizontalAlignment = HorizontalAlignment.Center };
             Themed(number, TextBlock.ForegroundProperty, selected || isToday ? "AccentBrush" : "TextBrush");
@@ -280,7 +280,7 @@ public partial class MainWindow
         var names = new UniformGrid { Columns = 7 };
         foreach (var day in days.Take(7))
         {
-            var name = new TextBlock { Text = CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(day.DayOfWeek), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3) };
+            var name = new TextBlock { Text = CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(day.DayOfWeek), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3) };
             Themed(name, TextBlock.ForegroundProperty, "MutedTextBrush");
             names.Children.Add(name);
         }
@@ -295,7 +295,7 @@ public partial class MainWindow
         place.SizeChanged += (_, e) => fit.ScaleX = fit.ScaleY = Math.Min(1, Math.Max(0.1, e.NewSize.Width / Needs));
         window.AgendaHost.Children.Add(place);
 
-        var heading = new TextBlock { Text = DayHeading(_popoutDay), FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6) };
+        var heading = new TextBlock { Text = DayHeading(_popoutDay), FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6) };
         Themed(heading, TextBlock.ForegroundProperty, "TextBrush");
         window.AgendaHost.Children.Add(heading);
     }
@@ -304,7 +304,7 @@ public partial class MainWindow
     {
         var selected = day == _popoutDay.Date;
         var isToday = day == DateTime.Today;
-        var number = new TextBlock { Text = day.Day.ToString(), FontSize = 13, FontWeight = isToday || selected ? FontWeights.Bold : FontWeights.Normal, HorizontalAlignment = HorizontalAlignment.Center };
+        var number = new TextBlock { Text = day.Day.ToString(), FontSize = 14, FontWeight = isToday || selected ? FontWeights.Bold : FontWeights.Normal, HorizontalAlignment = HorizontalAlignment.Center };
         Themed(number, TextBlock.ForegroundProperty, isToday ? "AccentBrush" : inMonth ? "TextBrush" : "FaintTextBrush");
         var dots = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 4, Margin = new Thickness(0, 2, 0, 0) };
         foreach (var entry in entries.OrderBy(e => e.Kind == ActivityKind.Session).ThenBy(IsFinished).Take(3))

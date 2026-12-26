@@ -1,0 +1,3 @@
+glasslight.jpg: "Emerald Bay, Lake Tahoe 03.jpg" by Blake Everett, Wikimedia Commons, CC0 1.0
+glassdark.jpg: "Calm lake at Emerald Bay (Unsplash).jpg" by Levi Bare, Wikimedia Commons, CC0 1.0
+glasslight-blur.jpg and glassdark-blur.jpg are blurred copies of the same two photos.

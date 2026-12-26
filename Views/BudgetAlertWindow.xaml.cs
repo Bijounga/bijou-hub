@@ -10,6 +10,7 @@ public partial class BudgetAlertWindow : Window
     public BudgetAlertWindow(string projectName, int targetMinutes)
     {
         InitializeComponent();
+        BijouHub.Services.UiScale.Fit(this);
         MessageText.Text = $"You've hit your {targetMinutes}-minute budget for \"{projectName}\".";
     }
 

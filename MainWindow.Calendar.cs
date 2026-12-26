@@ -19,8 +19,8 @@ public partial class MainWindow
 {
     private enum CalendarMode { Month, Week, Day, Timeline }
 
-    private const double LeastHourHeight = 48;
-    private const double GutterWidth = 56;
+    private const double LeastHourHeight = 54;
+    private const double GutterWidth = 64;
     private const double CalendarRoomy = 980; // wide enough for a day's list beside the month
     private const double TimelineDayWidth = 44;
 
@@ -58,7 +58,7 @@ public partial class MainWindow
         var roomy = CalendarPanel.ActualWidth >= CalendarRoomy;
         var height = CalendarBody.ActualHeight;
         // A window taller than a day: the hours stretch to fill it instead of leaving a gap at the bottom.
-        var hour = Math.Max(LeastHourHeight, Math.Floor((height - (_calMode == CalendarMode.Day ? 52 : 84)) / 24));
+        var hour = Math.Max(LeastHourHeight, Math.Floor((height - (_calMode == CalendarMode.Day ? 52 : 92)) / 24));
         // Beside the picked day's list the month fills the height; over it, it leaves the list some.
         var row = roomy ? Math.Floor((height - 24) / 6) : Math.Clamp(Math.Floor(height * 0.6 / 6), 58, 132);
         return (roomy, hour, Math.Max(58, row));
@@ -103,7 +103,7 @@ public partial class MainWindow
         HideAllPanels();
         ClearSidebarSelection();
         CalendarPanel.Visibility = Visibility.Visible;
-        FadeIn(CalendarPanel);
+        Motion.Rise(CalendarPanel, 8);
         _detailProject = null;
         UpdateNotesPanelVisibility();
         SetNavHighlight();
@@ -198,9 +198,9 @@ public partial class MainWindow
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (text, selected, click, name) in parts)
         {
-            var label = new TextBlock { Text = text, FontSize = 12, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal };
+            var label = new TextBlock { Text = text, FontSize = 13.5, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal };
             Themed(label, TextBlock.ForegroundProperty, selected ? "AccentBrush" : "TextBrush");
-            var cell = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(11, 3, 11, 3), Background = Brushes.Transparent, Child = label };
+            var cell = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 5, 14, 6), Background = Brushes.Transparent, Child = label };
             if (selected) Themed(cell, Border.BackgroundProperty, "CardHoverBrush");
             else
             {
@@ -281,9 +281,9 @@ public partial class MainWindow
 
     private Button CalPill(string text, bool selected, Action click, string automationName, bool accent = false)
     {
-        var label = new TextBlock { Text = text, FontSize = 12, FontWeight = selected || accent ? FontWeights.SemiBold : FontWeights.Normal };
+        var label = new TextBlock { Text = text, FontSize = 13.5, FontWeight = selected || accent ? FontWeights.SemiBold : FontWeights.Normal };
         Themed(label, TextBlock.ForegroundProperty, selected || accent ? "AccentBrush" : "TextBrush");
-        var pill = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(13, 4, 13, 4), Child = label };
+        var pill = new Border { CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(1), Padding = new Thickness(15, 6, 15, 7), Child = label };
         Themed(pill, Border.BackgroundProperty, selected ? "CardHoverBrush" : "CardBrush");
         Themed(pill, Border.BorderBrushProperty, selected || accent ? "AccentBrush" : "BorderBrush");
         var button = new Button
@@ -339,7 +339,7 @@ public partial class MainWindow
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var name = new TextBlock
             {
-                Text = days[c].ToString("ddd", CultureInfo.CurrentCulture).ToUpperInvariant(), FontSize = 10, Margin = new Thickness(6, 0, 0, 6),
+                Text = days[c].ToString("ddd", CultureInfo.CurrentCulture), FontSize = 12.5, Margin = new Thickness(6, 0, 0, 6),
                 HorizontalAlignment = HorizontalAlignment.Left
             };
             Themed(name, TextBlock.ForegroundProperty, "MutedTextBrush");
@@ -369,12 +369,12 @@ public partial class MainWindow
         var selected = day.Date == _calDay.Date;
 
         var content = new StackPanel();
-        var number = new TextBlock { Text = day.Day.ToString(), FontSize = 12, FontWeight = isToday ? FontWeights.Bold : FontWeights.Normal, Margin = new Thickness(0, 0, 0, 3) };
+        var number = new TextBlock { Text = day.Day.ToString(), FontSize = 13.5, FontWeight = isToday ? FontWeights.Bold : FontWeights.Normal, Margin = new Thickness(0, 0, 0, 3) };
         Themed(number, TextBlock.ForegroundProperty, isToday ? "AccentBrush" : inMonth ? "TextBrush" : "FaintTextBrush");
         content.Children.Add(number);
 
         // As many lines as the cell has room for, or just dots when it's too small for words.
-        var room = (int)((_calendarFit.MonthRow - 38) / 16);
+        var room = (int)((_calendarFit.MonthRow - 42) / 19);
         var words = room >= 3 && (CalendarPanel.ActualWidth - (_calendarFit.Roomy ? 298 : 0)) / 7 >= 88;
         var tasks = entries.Where(e => e.Kind != ActivityKind.Session).ToList();
         var shown = 0;
@@ -392,13 +392,13 @@ public partial class MainWindow
         var seconds = words ? entries.Where(e => e.Kind == ActivityKind.Session).Sum(e => e.Seconds) : 0;
         if (seconds > 0)
         {
-            var worked = new TextBlock { Text = "▶ " + ActivityCalendar.Duration(seconds), FontSize = 10, Margin = new Thickness(0, 1, 0, 0) };
+            var worked = new TextBlock { Text = "▶ " + ActivityCalendar.Duration(seconds), FontSize = 12.5, Margin = new Thickness(0, 1, 0, 0) };
             Themed(worked, TextBlock.ForegroundProperty, "AccentBrush");
             content.Children.Add(worked);
         }
         if (words && tasks.Count > shown)
         {
-            var more = new TextBlock { Text = $"+{tasks.Count - shown} more", FontSize = 10 };
+            var more = new TextBlock { Text = $"+{tasks.Count - shown} more", FontSize = 12.5 };
             Themed(more, TextBlock.ForegroundProperty, "MutedTextBrush");
             content.Children.Add(more);
         }
@@ -439,7 +439,7 @@ public partial class MainWindow
         row.Children.Add(DotFor(entry));
         var title = new TextBlock
         {
-            Text = entry.Title, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis,
+            Text = entry.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis,
             TextDecorations = IsFinished(entry) ? TextDecorations.Strikethrough : null
         };
         Themed(title, TextBlock.ForegroundProperty, entry.Overdue ? "DangerBrush" : IsFinished(entry) ? "MutedTextBrush" : "TextBrush");
@@ -464,7 +464,7 @@ public partial class MainWindow
 
         if (entries.Count == 0)
         {
-            var none = new TextBlock { Text = "Nothing on this day.", FontSize = 12 };
+            var none = new TextBlock { Text = "Nothing on this day.", FontSize = 13.5 };
             Themed(none, TextBlock.ForegroundProperty, "MutedTextBrush");
             panel.Children.Add(none);
         }
@@ -488,7 +488,7 @@ public partial class MainWindow
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var glyph = new TextBlock { Text = Glyph(entry.Kind), FontSize = 12, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) };
+        var glyph = new TextBlock { Text = Glyph(entry.Kind), FontSize = 13.5, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) };
         if (HexBrush(entry.Color) is { } color) glyph.Foreground = color;
         else Themed(glyph, TextBlock.ForegroundProperty, entry.Kind == ActivityKind.Done ? "SuccessBrush" : entry.Kind == ActivityKind.Session ? "AccentBrush" : "MutedTextBrush");
         row.Children.Add(glyph);
@@ -497,7 +497,7 @@ public partial class MainWindow
         Grid.SetColumn(text, 1);
         var title = new TextBlock
         {
-            Text = entry.Title, FontSize = 13, TextWrapping = TextWrapping.Wrap,
+            Text = entry.Title, FontSize = 14.5, TextWrapping = TextWrapping.Wrap,
             TextDecorations = IsFinished(entry) ? TextDecorations.Strikethrough : null
         };
         Themed(title, TextBlock.ForegroundProperty, entry.Overdue ? "DangerBrush" : "TextBrush");
@@ -514,7 +514,7 @@ public partial class MainWindow
         if (!string.IsNullOrEmpty(entry.Detail)) bits.Add(entry.Detail);
         if (bits.Count > 0)
         {
-            var sub = new TextBlock { Text = string.Join(" · ", bits), FontSize = 11, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            var sub = new TextBlock { Text = string.Join(" · ", bits), FontSize = 13, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             Themed(sub, TextBlock.ForegroundProperty, "MutedTextBrush");
             text.Children.Add(sub);
         }
@@ -590,7 +590,7 @@ public partial class MainWindow
             var isToday = day == DateTime.Today;
             var number = new TextBlock { Text = day.Day.ToString(), FontSize = 18, FontWeight = isToday ? FontWeights.SemiBold : FontWeights.Normal, HorizontalAlignment = HorizontalAlignment.Center };
             Themed(number, TextBlock.ForegroundProperty, isToday ? "AccentBrush" : "TextBrush");
-            var name = new TextBlock { Text = day.ToString("ddd", CultureInfo.CurrentCulture).ToUpperInvariant(), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center };
+            var name = new TextBlock { Text = day.ToString("ddd", CultureInfo.CurrentCulture), FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Center };
             Themed(name, TextBlock.ForegroundProperty, isToday ? "AccentBrush" : "MutedTextBrush");
             var heading = new StackPanel { Children = { name, number } };
             Grid.SetColumn(heading, i);
@@ -602,14 +602,14 @@ public partial class MainWindow
             {
                 var chip = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(0, 0, 0, 2) };
                 Themed(chip, Border.BackgroundProperty, "CardBrush");
-                var label = new TextBlock { Text = "○ " + task.Title, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis };
+                var label = new TextBlock { Text = "○ " + task.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
                 Themed(label, TextBlock.ForegroundProperty, task.Overdue ? "DangerBrush" : "TextBrush");
                 chip.Child = label;
                 chips.Children.Add(chip);
             }
             if (untimed.Count > 2)
             {
-                var more = new TextBlock { Text = $"+{untimed.Count - 2} more", FontSize = 10, Margin = new Thickness(4, 0, 0, 0) };
+                var more = new TextBlock { Text = $"+{untimed.Count - 2} more", FontSize = 12.5, Margin = new Thickness(4, 0, 0, 0) };
                 Themed(more, TextBlock.ForegroundProperty, "MutedTextBrush");
                 chips.Children.Add(more);
             }
@@ -627,7 +627,7 @@ public partial class MainWindow
         var gutter = new Canvas();
         for (var hour = 1; hour < 24; hour++)
         {
-            var label = new TextBlock { Text = DateTime.Today.AddHours(hour).ToString("h tt", CultureInfo.InvariantCulture), FontSize = 10 };
+            var label = new TextBlock { Text = DateTime.Today.AddHours(hour).ToString("h tt", CultureInfo.InvariantCulture), FontSize = 12.5 };
             Themed(label, TextBlock.ForegroundProperty, "MutedTextBrush");
             Canvas.SetRight(label, 8);
             Canvas.SetTop(label, hour * _hourHeight - 7);
@@ -799,7 +799,7 @@ public partial class MainWindow
 
         var name = new TextBlock
         {
-            Text = (finished ? "✓ " : "") + (title.Length == 0 ? "(No title)" : title), FontSize = 12.5, FontWeight = FontWeights.SemiBold,
+            Text = (finished ? "✓ " : "") + (title.Length == 0 ? "(No title)" : title), FontSize = 13.5, FontWeight = FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = end - start >= 60 ? TextWrapping.Wrap : TextWrapping.NoWrap, MaxHeight = Math.Max(17, (end - start) * _hourHeight / 60 - 22),
             TextDecorations = finished ? TextDecorations.Strikethrough : null
         };
@@ -807,7 +807,7 @@ public partial class MainWindow
         var lines = new StackPanel { Margin = new Thickness(8, 3, 6, 2), Children = { name } };
         if (end - start >= 40)
         {
-            var time = new TextBlock { Text = $"{Clock(_gridDays[day], start)} – {Clock(_gridDays[day], end)}", FontSize = 11, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
+            var time = new TextBlock { Text = $"{Clock(_gridDays[day], start)} – {Clock(_gridDays[day], end)}", FontSize = 13, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
             Themed(time, TextBlock.ForegroundProperty, "TextBrush");
             lines.Children.Add(time);
         }
@@ -833,12 +833,12 @@ public partial class MainWindow
         fill.Opacity = 0.55;
         grid.Children.Add(fill);
         var lines = new StackPanel { Margin = new Thickness(6, 2, 4, 2) };
-        var title = new TextBlock { Text = "▶ " + entry.Title, FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var title = new TextBlock { Text = "▶ " + entry.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         Themed(title, TextBlock.ForegroundProperty, "AccentBrush");
         lines.Children.Add(title);
         if (end - start >= 40)
         {
-            var sub = new TextBlock { Text = $"{ActivityCalendar.Duration(entry.Seconds)} tracked" + (string.IsNullOrEmpty(entry.Detail) ? "" : " · " + entry.Detail), FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            var sub = new TextBlock { Text = $"{ActivityCalendar.Duration(entry.Seconds)} tracked" + (string.IsNullOrEmpty(entry.Detail) ? "" : " · " + entry.Detail), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
             Themed(sub, TextBlock.ForegroundProperty, "MutedTextBrush");
             lines.Children.Add(sub);
         }
@@ -850,7 +850,7 @@ public partial class MainWindow
     {
         var label = new TextBlock
         {
-            Text = Glyph(entry.Kind) + " " + entry.Title, FontSize = 11, Margin = new Thickness(5, 1, 4, 1), TextTrimming = TextTrimming.CharacterEllipsis,
+            Text = Glyph(entry.Kind) + " " + entry.Title, FontSize = 13, Margin = new Thickness(5, 1, 4, 1), TextTrimming = TextTrimming.CharacterEllipsis,
             TextDecorations = entry.Kind == ActivityKind.Done ? TextDecorations.Strikethrough : null
         };
         Themed(label, TextBlock.ForegroundProperty, entry.Overdue ? "DangerBrush" : entry.Kind == ActivityKind.Done ? "MutedTextBrush" : "TextBrush");
@@ -905,7 +905,7 @@ public partial class MainWindow
         if (_surface == null || _geometry == null) return;
         if (_ghost == null)
         {
-            _ghostText = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 3, 4, 2), TextTrimming = TextTrimming.CharacterEllipsis };
+            _ghostText = new TextBlock { FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(8, 3, 4, 2), TextTrimming = TextTrimming.CharacterEllipsis };
             _ghost = new Border { CornerRadius = new CornerRadius(5), IsHitTestVisible = false, Child = _ghostText, ClipToBounds = true, BorderThickness = new Thickness(1.5), BorderBrush = Brushes.White };
             _surface.Children.Add(_ghost);
         }
@@ -1043,7 +1043,7 @@ public partial class MainWindow
         var prev = new Button { Content = "‹", Padding = new Thickness(8, 2, 8, 2), Cursor = Cursors.Hand };
         prev.SetValue(DockPanel.DockProperty, Dock.Left);
         System.Windows.Automation.AutomationProperties.SetName(prev, "Previous day for event");
-        _evDateText = new TextBlock { FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _evDateText = new TextBlock { FontSize = 14.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         System.Windows.Automation.AutomationProperties.SetAutomationId(_evDateText, "EventDateText");
         Themed(_evDateText, TextBlock.ForegroundProperty, "TextBrush");
         UpdateEventDateText();
@@ -1081,7 +1081,7 @@ public partial class MainWindow
         BuildSwatches();
         panel.Children.Add(_evSwatches);
 
-        var notesLabel = new TextBlock { Text = "NOTES", FontSize = 10, Margin = new Thickness(0, 0, 0, 4) };
+        var notesLabel = new TextBlock { Text = "Notes", FontSize = 12.5, Margin = new Thickness(0, 0, 0, 4) };
         Themed(notesLabel, TextBlock.ForegroundProperty, "MutedTextBrush");
         panel.Children.Add(notesLabel);
         _evNotes = new TextBox { Text = ev.Notes ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56, MaxHeight = 120, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 0, 0, 10) };
@@ -1089,7 +1089,7 @@ public partial class MainWindow
         System.Windows.Automation.AutomationProperties.SetName(_evNotes, "Event notes");
         panel.Children.Add(_evNotes);
 
-        _evError = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
+        _evError = new TextBlock { FontSize = 13.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
         Themed(_evError, TextBlock.ForegroundProperty, "DangerBrush");
         System.Windows.Automation.AutomationProperties.SetAutomationId(_evError, "EventErrorText");
         panel.Children.Add(_evError);
@@ -1243,8 +1243,8 @@ public partial class MainWindow
         var days = (to - from).Days + 1;
         var sections = TimelineModel.Build(_dailyGoals, _dailyStore.LoadAll(), _logService.GetAll(), _events, ProjectColor, from, to, DateTime.Now);
 
-        const double rowHeight = 38;
-        const double sectionHeight = 34;
+        const double rowHeight = 42;
+        const double sectionHeight = 38;
         var height = 12.0;
         foreach (var section in sections) height += sectionHeight + section.Rows.Count * rowHeight + 10;
         height = Math.Max(height, 200);
@@ -1258,14 +1258,14 @@ public partial class MainWindow
             var day = from.AddDays(i);
             if (i == 0 || day.Day == 1)
             {
-                var month = new TextBlock { Text = day.ToString(i == 0 || day.Month == 1 ? "MMMM yyyy" : "MMMM", CultureInfo.CurrentCulture), FontSize = 13, FontWeight = FontWeights.SemiBold };
+                var month = new TextBlock { Text = day.ToString(i == 0 || day.Month == 1 ? "MMMM yyyy" : "MMMM", CultureInfo.CurrentCulture), FontSize = 14.5, FontWeight = FontWeights.SemiBold };
                 Themed(month, TextBlock.ForegroundProperty, "TextBrush");
                 Canvas.SetLeft(month, i * TimelineDayWidth + 6);
                 ruler.Children.Add(month);
                 monthLabels.Add((month, i * TimelineDayWidth + 6));
             }
             var isToday = day == today;
-            var number = new TextBlock { Text = day.Day.ToString(), FontSize = 12, FontWeight = isToday ? FontWeights.Bold : FontWeights.Normal, Foreground = isToday ? Brushes.White : null, TextAlignment = TextAlignment.Center, Width = 24 };
+            var number = new TextBlock { Text = day.Day.ToString(), FontSize = 13.5, FontWeight = isToday ? FontWeights.Bold : FontWeights.Normal, Foreground = isToday ? Brushes.White : null, TextAlignment = TextAlignment.Center, Width = 24 };
             if (!isToday) Themed(number, TextBlock.ForegroundProperty, day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "FaintTextBrush" : "MutedTextBrush");
             var holder = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Child = number, Padding = new Thickness(0, 3, 0, 0) };
             if (isToday) holder.Background = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
@@ -1274,7 +1274,7 @@ public partial class MainWindow
             ruler.Children.Add(holder);
         }
         // The month of the day at the left edge, kept in view; hidden while a month's own label is there.
-        var sticky = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold };
+        var sticky = new TextBlock { FontSize = 14.5, FontWeight = FontWeights.SemiBold };
         Themed(sticky, TextBlock.ForegroundProperty, "TextBrush");
         ruler.Children.Add(sticky);
         var rulerScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = ruler };
@@ -1298,7 +1298,7 @@ public partial class MainWindow
         var y = 10.0;
         foreach (var section in sections)
         {
-            var title = new TextBlock { Text = $"{section.Title}  {section.Rows.Count}", FontSize = 12, FontWeight = FontWeights.SemiBold };
+            var title = new TextBlock { Text = $"{section.Title}  {section.Rows.Count}", FontSize = 13.5, FontWeight = FontWeights.SemiBold };
             Themed(title, TextBlock.ForegroundProperty, "MutedTextBrush");
             Canvas.SetTop(title, y + 8);
             Canvas.SetLeft(title, 8);
@@ -1319,7 +1319,7 @@ public partial class MainWindow
         canvas.Children.Add(todayLine);
         if (sections.Count == 0)
         {
-            var empty = new TextBlock { Text = "Nothing on the timeline yet. Add an event or give a task a date.", FontSize = 13 };
+            var empty = new TextBlock { Text = "Nothing on the timeline yet. Add an event or give a task a date.", FontSize = 14.5 };
             Themed(empty, TextBlock.ForegroundProperty, "MutedTextBrush");
             Canvas.SetLeft(empty, todayX + 20);
             Canvas.SetTop(empty, 20);
@@ -1394,10 +1394,10 @@ public partial class MainWindow
         var outside = bar.Kind == TimelineKind.Work ? (last ? bar.Label : "") : inside.Length == 0 ? bar.Label : "";
         if (outside.Length > 0)
         {
-            var name = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var name = new TextBlock { FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center };
             name.Inlines.Add(new System.Windows.Documents.Run(outside) { FontWeight = FontWeights.SemiBold });
             if (!string.IsNullOrEmpty(bar.Detail) && bar.Kind != TimelineKind.Work)
-                name.Inlines.Add(new System.Windows.Documents.Run("   " + bar.Detail) { FontSize = 11 });
+                name.Inlines.Add(new System.Windows.Documents.Run("   " + bar.Detail) { FontSize = 13 });
             Themed(name, TextBlock.ForegroundProperty, bar.Done ? "MutedTextBrush" : "TextBrush");
             if (bar.Done) name.TextDecorations = TextDecorations.Strikethrough;
             Canvas.SetLeft(name, x + barWidth + 10);

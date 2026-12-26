@@ -9,11 +9,11 @@
         <Rectangle Fill="{DynamicResource DotGridBrush}" Visibility="{DynamicResource ClassicChromeVisibility}" IsHitTestVisible="False"/>
         <StackPanel Margin="24,22,24,20">
             <TextBlock x:Name="Headline" Style="{StaticResource HeadingText}" FontSize="20" TextWrapping="Wrap" Margin="0,0,0,4"/>
-            <TextBlock x:Name="Context" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14"/>
+            <TextBlock x:Name="Context" Foreground="{DynamicResource MutedTextBrush}" FontSize="13.5" TextWrapping="Wrap" Margin="0,0,0,14"/>
             <StackPanel x:Name="LinesPanel" Margin="0,0,0,18"/>
             <DockPanel LastChildFill="False">
                 <CheckBox x:Name="KeepShowing" DockPanel.Dock="Left" Content="Show this after sessions" IsChecked="True" VerticalAlignment="Center"
-                          Foreground="{DynamicResource MutedTextBrush}" FontSize="12"/>
+                          Foreground="{DynamicResource MutedTextBrush}" FontSize="13.5"/>
                 <Button DockPanel.Dock="Right" Content="Nice" Width="90" Style="{DynamicResource AccentButton}" IsDefault="True" IsCancel="True" Click="Close_Click"/>
             </DockPanel>
         </StackPanel>

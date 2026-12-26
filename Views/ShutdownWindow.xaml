@@ -16,12 +16,12 @@
 
             <TextBlock Text="First thing tomorrow?" Margin="0,14,0,6"/>
             <TextBox x:Name="NextBox" Padding="8,6" AcceptsReturn="False" AutomationProperties.Name="First thing tomorrow"/>
-            <TextBlock x:Name="NextHint" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"/>
+            <TextBlock x:Name="NextHint" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"/>
 
             <StackPanel x:Name="AppsSection" Margin="0,16,0,0" Visibility="Collapsed">
                 <TextBlock Text="Close these work apps" Margin="0,0,0,6"/>
                 <StackPanel x:Name="AppsPanel"/>
-                <TextBlock Text="They ask before closing if something isn't saved." FontSize="11" Margin="0,6,0,0"
+                <TextBlock Text="They ask before closing if something isn't saved." FontSize="13" Margin="0,6,0,0"
                            Foreground="{DynamicResource MutedTextBrush}"/>
             </StackPanel>
 

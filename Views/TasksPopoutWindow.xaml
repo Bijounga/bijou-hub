@@ -24,17 +24,17 @@
                                         <CheckBox IsChecked="{Binding Done, Mode=TwoWay}" VerticalAlignment="Top" Margin="0,2,10,0"
                                                   AutomationProperties.Name="{Binding Text}"/>
                                         <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"/>
-                                            <TextBlock Text="{Binding DueChip}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="14"/>
+                                            <TextBlock Text="{Binding DueChip}" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}"
                                                        Visibility="{Binding DueChip, Converter={StaticResource EmptyToCollapsedConverter}}"/>
                                             <!-- The project: beside the task, or under it when the text is big. -->
                                             <Grid Visibility="{Binding UnderChips, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                <TextBlock Text="{Binding ChipText}" FontSize="11" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"
+                                                <TextBlock Text="{Binding ChipText}" FontSize="12.5" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"
                                                            Visibility="{Binding ChipText, Converter={StaticResource EmptyToCollapsedConverter}}"/>
                                             </Grid>
                                         </StackPanel>
                                         <Grid Grid.Column="2" Visibility="{Binding BesideChips, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <TextBlock Text="{Binding ChipText}" FontSize="11" Margin="8,2,0,0" VerticalAlignment="Top"
+                                            <TextBlock Text="{Binding ChipText}" FontSize="12.5" Margin="8,2,0,0" VerticalAlignment="Top"
                                                        Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" MaxWidth="90"
                                                        Visibility="{Binding ChipText, Converter={StaticResource EmptyToCollapsedConverter}}"/>
                                         </Grid>
@@ -46,7 +46,7 @@
                                                 ToolTip="Start working on it" AutomationProperties.Name="Start pace"
                                                 Visibility="{Binding HasPace, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="5,3"><ContentPresenter/></Border></ControlTemplate></Button.Template>
-                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="12" Foreground="{DynamicResource AccentBrush}"/>
+                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13" Foreground="{DynamicResource AccentBrush}"/>
                                         </Button>
                                     </Grid>
         </DataTemplate>
@@ -65,7 +65,7 @@
                 <Button DockPanel.Dock="Right" Click="Close_Click" Focusable="False" Cursor="Hand" ToolTip="Close the task list"
                         AutomationProperties.Name="Close task list">
                     <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6,2"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Button.Template>
-                    <TextBlock Text="✕" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
+                    <TextBlock Text="✕" FontSize="13" Foreground="{DynamicResource MutedTextBrush}"/>
                 </Button>
                 <Button x:Name="BiggerButton" DockPanel.Dock="Right" Focusable="False" Cursor="Hand" ToolTip="Bigger text (Ctrl +)"
                         AutomationProperties.Name="Bigger text">
@@ -75,7 +75,7 @@
                 <Button x:Name="SmallerButton" DockPanel.Dock="Right" Focusable="False" Cursor="Hand" ToolTip="Smaller text (Ctrl −)"
                         AutomationProperties.Name="Smaller text">
                     <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="5,1"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Button.Template>
-                    <TextBlock Text="A−" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"/>
+                    <TextBlock Text="A−" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}"/>
                 </Button>
                 <StackPanel x:Name="HeaderPills" Orientation="Horizontal"/>
             </DockPanel>
@@ -88,13 +88,13 @@
                     <StackPanel x:Name="TasksHost">
                         <!-- Tasks with a pace, whichever tab is open, so they don't get lost. -->
                         <StackPanel x:Name="PacedSection" Visibility="Collapsed" Margin="0,0,0,6">
-                            <TextBlock Text="PACE" FontSize="10" Margin="0,0,0,4" Foreground="{DynamicResource MutedTextBrush}"/>
+                            <TextBlock Text="Pace" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource MutedTextBrush}"/>
                             <ItemsControl x:Name="PacedList" Focusable="False" ItemTemplate="{StaticResource TaskRow}"/>
                             <Rectangle Height="1" Margin="0,4,0,8" Fill="{DynamicResource BorderBrush}"/>
                         </StackPanel>
                         <ItemsControl x:Name="TasksList" Focusable="False" ItemTemplate="{StaticResource TaskRow}">
                         </ItemsControl>
-                        <TextBlock x:Name="EmptyText" Text="Nothing left here." FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                        <TextBlock x:Name="EmptyText" Text="Nothing left here." FontSize="13" Foreground="{DynamicResource MutedTextBrush}"
                                    Margin="0,6,0,0" Visibility="Collapsed"/>
                     </StackPanel>
                 </ScrollViewer>
@@ -113,7 +113,7 @@
                     <TextBox x:Name="AddBox" Padding="8,5" VerticalContentAlignment="Center" KeyDown="AddBox_KeyDown"
                              AutomationProperties.AutomationId="PopoutAddBox" AutomationProperties.Name="Add a task"/>
                     <TextBlock x:Name="AddHint" Text="＋  Add a task" IsHitTestVisible="False" Margin="10,0,0,0" VerticalAlignment="Center"
-                               FontSize="13" Foreground="{DynamicResource MutedTextBrush}"/>
+                               FontSize="14" Foreground="{DynamicResource MutedTextBrush}"/>
                     <Button Grid.Column="1" Content="＋" Padding="11,5" Margin="6,0,0,0" Click="AddButton_Click"
                             ToolTip="Add the task" AutomationProperties.Name="Add task from pop-out"/>
                 </Grid>

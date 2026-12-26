@@ -27,21 +27,24 @@
                           ToolTip="Play these in random order instead of the order below"/>
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="WorkTab" Style="{DynamicResource GhostIconButton}" Padding="12,6" Click="WorkTab_Click" AutomationProperties.Name="Work playlists">
-                        <TextBlock x:Name="WorkTabText" Text="Work" FontSize="13"/>
+                        <TextBlock x:Name="WorkTabText" Text="Work" FontSize="14"/>
                     </Button>
                     <Button x:Name="BreakTab" Style="{DynamicResource GhostIconButton}" Padding="12,6" Click="BreakTab_Click" AutomationProperties.Name="Break playlists">
-                        <TextBlock x:Name="BreakTabText" Text="Break" FontSize="13"/>
+                        <TextBlock x:Name="BreakTabText" Text="Break" FontSize="14"/>
                     </Button>
                 </StackPanel>
             </DockPanel>
 
-            <TextBlock Grid.Row="3" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="LINK"/></TextBlock>
+            <TextBlock Grid.Row="3" Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="Link"/></TextBlock>
             <DockPanel Grid.Row="4" Margin="0,0,0,8">
                 <Button DockPanel.Dock="Right" x:Name="AddButton" Content="Add" Width="70" Margin="8,0,0,0" Click="Add_Click" AutomationProperties.Name="Add playlist"/>
                 <TextBox x:Name="UrlBox" KeyDown="Box_KeyDown" AutomationProperties.Name="Playlist link"/>
             </DockPanel>
-            <TextBox Grid.Row="5" x:Name="NameBox" Margin="0,0,0,14" KeyDown="Box_KeyDown" AutomationProperties.Name="Playlist name"
+            <StackPanel Grid.Row="5" Margin="0,8,0,14">
+                <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="Name"/></TextBlock>
+                <TextBox x:Name="NameBox" KeyDown="Box_KeyDown" AutomationProperties.Name="Playlist name"
                      ToolTip="A name to pick it by (optional: a YouTube link is named after its video)"/>
+            </StackPanel>
 
             <ListBox Grid.Row="6" x:Name="PlaylistList" HorizontalContentAlignment="Stretch">
                 <ListBox.ItemTemplate>
@@ -49,15 +52,15 @@
                         <DockPanel Margin="0,2">
                             <Button DockPanel.Dock="Right" Style="{DynamicResource GhostIconButton}" Padding="6,4" Click="Remove_Click" Tag="{Binding}"
                                     ToolTip="Remove" AutomationProperties.Name="Remove playlist">
-                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE711;" FontSize="12"/>
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE711;" FontSize="13.5"/>
                             </Button>
                             <Button DockPanel.Dock="Right" Style="{DynamicResource GhostIconButton}" Padding="6,4" Click="Play_Click" Tag="{Binding}"
                                     ToolTip="Play it now" AutomationProperties.Name="Play playlist">
-                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="12"/>
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13.5"/>
                             </Button>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding Url}" FontSize="11" Foreground="{DynamicResource FaintTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Url}" FontSize="13" Foreground="{DynamicResource FaintTextBrush}" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </DockPanel>
                     </DataTemplate>

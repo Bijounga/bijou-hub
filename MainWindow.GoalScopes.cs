@@ -214,9 +214,9 @@ public partial class MainWindow
 
     private Button BuildScopeTab(string scope, int open, bool selected)
     {
-        var label = new TextBlock { Text = GroupLabel(scope), FontSize = 12, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal };
+        var label = new TextBlock { Text = GroupLabel(scope), FontSize = 13.5, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal };
         label.SetResourceReference(TextBlock.ForegroundProperty, selected ? "AccentBrush" : "TextBrush");
-        var count = new TextBlock { Text = open.ToString(), FontSize = 11, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var count = new TextBlock { Text = open.ToString(), FontSize = 13, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         count.SetResourceReference(TextBlock.ForegroundProperty, selected ? "AccentBrush" : "MutedTextBrush");
 
         var pill = new Border

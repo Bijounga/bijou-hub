@@ -13,7 +13,7 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Chip" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="11" Padding="10,3">
-                            <ContentPresenter TextElement.FontSize="12" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                            <ContentPresenter TextElement.FontSize="13.5" TextElement.Foreground="{TemplateBinding Foreground}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -40,7 +40,7 @@
                             <Ellipse x:Name="Hover" Fill="{DynamicResource CardHoverBrush}" Visibility="Hidden" Margin="2"/>
                             <Ellipse Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1.5" Margin="2"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              TextElement.FontSize="12" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                                              TextElement.FontSize="13.5" TextElement.Foreground="{TemplateBinding Foreground}"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -66,7 +66,7 @@
                         AutomationProperties.Name="Previous month" DockPanel.Dock="Left" Content="‹"/>
                 <Button x:Name="NextMonth" Style="{StaticResource PickChip}" Margin="0" Click="NextMonth_Click" ToolTip="Next month"
                         AutomationProperties.Name="Next month" DockPanel.Dock="Right" Content="›"/>
-                <TextBlock x:Name="MonthText" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock x:Name="MonthText" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold"/>
             </DockPanel>
             <UniformGrid x:Name="DayNames" Columns="7" Margin="0,0,0,2"/>
             <UniformGrid x:Name="DayGrid" Columns="7" Rows="6"/>
@@ -84,7 +84,7 @@
                                      GotKeyboardFocus="TimeBox_GotKeyboardFocus" KeyDown="TimeBox_KeyDown" LostKeyboardFocus="TimeBox_LostKeyboardFocus"
                                      TextChanged="TimeBox_TextChanged"/>
                             <TextBlock x:Name="TimePlaceholder" Text="Add a time" Margin="9,0,0,0" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource FaintTextBrush}" FontSize="13" IsHitTestVisible="False"/>
+                                       Foreground="{DynamicResource FaintTextBrush}" FontSize="14" IsHitTestVisible="False"/>
                         </Grid>
                     </DockPanel>
                     <ListBox x:Name="TimeList" Height="150" Margin="0,6,0,0" Visibility="Collapsed" Padding="2"
@@ -99,7 +99,7 @@
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
                                             <Border x:Name="Row" Background="Transparent" CornerRadius="4" Padding="10,5">
-                                                <ContentPresenter TextElement.FontSize="13"/>
+                                                <ContentPresenter TextElement.FontSize="14"/>
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
