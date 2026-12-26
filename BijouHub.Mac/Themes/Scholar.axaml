@@ -1,0 +1,126 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Generated from Themes/Scholar.xaml by tools/themes/gen_mac_themes.py — edit the Windows theme and rerun. -->
+    <x:String x:Key="ThemeVariantName">Light</x:String>
+    <Color x:Key="BgColor">#F3F4EE</Color>
+    <SolidColorBrush x:Key="BgBrush" Color="#F3F4EE"/>
+    <Color x:Key="PanelColor">#F8F9F5</Color>
+    <SolidColorBrush x:Key="PanelBrush" Color="#F8F9F5"/>
+    <Color x:Key="CardColor">#FFFFFF</Color>
+    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF"/>
+    <Color x:Key="CardHoverColor">#E1E9DE</Color>
+    <SolidColorBrush x:Key="CardHoverBrush" Color="#E1E9DE"/>
+    <Color x:Key="TextColor">#10201A</Color>
+    <SolidColorBrush x:Key="TextBrush" Color="#10201A"/>
+    <Color x:Key="MutedTextColor">#47574F</Color>
+    <SolidColorBrush x:Key="MutedTextBrush" Color="#47574F"/>
+    <Color x:Key="FaintTextColor">#5F6D66</Color>
+    <SolidColorBrush x:Key="FaintTextBrush" Color="#5F6D66"/>
+    <Color x:Key="BorderColor">#C6CEC6</Color>
+    <SolidColorBrush x:Key="BorderBrush" Color="#C6CEC6"/>
+    <Color x:Key="SoftBorderColor">#E0E5DD</Color>
+    <SolidColorBrush x:Key="SoftBorderBrush" Color="#E0E5DD"/>
+    <Color x:Key="AccentColor">#0E5A41</Color>
+    <SolidColorBrush x:Key="AccentBrush" Color="#0E5A41"/>
+    <Color x:Key="HazardColor">#8A5F00</Color>
+    <SolidColorBrush x:Key="HazardBrush" Color="#8A5F00"/>
+    <Color x:Key="PinkColor">#97325C</Color>
+    <SolidColorBrush x:Key="PinkBrush" Color="#97325C"/>
+    <Color x:Key="DangerColor">#AD271B</Color>
+    <SolidColorBrush x:Key="DangerBrush" Color="#AD271B"/>
+    <Color x:Key="SuccessColor">#2B7A3E</Color>
+    <SolidColorBrush x:Key="SuccessBrush" Color="#2B7A3E"/>
+    <FontFamily x:Key="HeadingFont">Iowan Old Style, Georgia, fonts:Inter#Inter</FontFamily>
+    <FontFamily x:Key="BodyFont">fonts:Inter#Inter</FontFamily>
+    <FontFamily x:Key="TimerFont">fonts:Inter#Inter</FontFamily>
+    <CornerRadius x:Key="Radius">9</CornerRadius>
+    <CornerRadius x:Key="PanelRadius">12</CornerRadius>
+    <ImageBrush x:Key="WallpaperBrush" Source="avares://BijouHub.Mac/Assets/Themes/scholar.jpg" Stretch="UniformToFill" AlignmentY="Center"/>
+    <SolidColorBrush x:Key="SidebarBrush" Color="#EFF2EA"/>
+    <SolidColorBrush x:Key="ContentBrush" Color="#FBFCF9"/>
+    <SolidColorBrush x:Key="PanelEdgeBrush" Color="#59FFFFFF"/>
+    <Thickness x:Key="ShellPadding">8</Thickness>
+    <Thickness x:Key="PanelGap">0,0,8,0</Thickness>
+    <Thickness x:Key="PanelEdge">1</Thickness>
+    <BoxShadows x:Key="PanelShadow">0 8 28 0 #66000000</BoxShadows>
+    <SolidColorBrush x:Key="ButtonBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ButtonEdgeBrush" Color="#C6CEC6"/>
+    <SolidColorBrush x:Key="ButtonInkBrush" Color="#10201A"/>
+    <LinearGradientBrush x:Key="PrimaryBrush" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#176B4F" Offset="0"/><GradientStop Color="#0C4D37" Offset="1"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="PrimaryEdgeBrush" Color="#0A402E"/>
+    <SolidColorBrush x:Key="PrimaryInkBrush" Color="#FCFAF0"/>
+    <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ButtonForeground" Color="#10201A"/>
+    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#10201A"/>
+    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#10201A"/>
+    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#5F6D66"/>
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#C6CEC6"/>
+    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#0E5A41"/>
+    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#0E5A41"/>
+    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#E0E5DD"/>
+    <SolidColorBrush x:Key="TextControlForeground" Color="#10201A"/>
+    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#10201A"/>
+    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#10201A"/>
+    <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#C6CEC6"/>
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#C6CEC6"/>
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#0E5A41"/>
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#5F6D66"/>
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#5F6D66"/>
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#5F6D66"/>
+    <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#C6CEC6"/>
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#C6CEC6"/>
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#0E5A41"/>
+    <SolidColorBrush x:Key="ComboBoxForeground" Color="#10201A"/>
+    <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#5F6D66"/>
+    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#47574F"/>
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F8F9F5"/>
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#C6CEC6"/>
+    <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#10201A"/>
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#10201A"/>
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#F8F9F5"/>
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#C6CEC6"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#10201A"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="MenuFlyoutSubItemForeground" Color="#10201A"/>
+    <SolidColorBrush x:Key="ToolTipBackground" Color="#F8F9F5"/>
+    <SolidColorBrush x:Key="ToolTipForeground" Color="#10201A"/>
+    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#C6CEC6"/>
+    <SolidColorBrush x:Key="ListBoxItemBackgroundPointerOver" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="ListBoxItemBackgroundSelected" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="ListBoxItemBackgroundSelectedPointerOver" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="ListBoxItemBackgroundPressed" Color="#E1E9DE"/>
+    <SolidColorBrush x:Key="ListBoxItemForeground" Color="#10201A"/>
+    <SolidColorBrush x:Key="ListBoxItemForegroundSelected" Color="#10201A"/>
+    <SolidColorBrush x:Key="ListBoxItemForegroundPointerOver" Color="#10201A"/>
+    <SolidColorBrush x:Key="CheckBoxForegroundUnchecked" Color="#10201A"/>
+    <SolidColorBrush x:Key="CheckBoxForegroundChecked" Color="#10201A"/>
+    <SolidColorBrush x:Key="CheckBoxForegroundUncheckedPointerOver" Color="#10201A"/>
+    <SolidColorBrush x:Key="CheckBoxForegroundCheckedPointerOver" Color="#10201A"/>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#5F6D66"/>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="#0E5A41"/>
+    <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" Color="#5F6D66"/>
+    <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#47574F"/>
+    <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#47574F"/>
+    <CornerRadius x:Key="ControlCornerRadius">9</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">9</CornerRadius>
+    <Color x:Key="SystemAccentColor">#0E5A41</Color>
+    <Color x:Key="SystemAccentColorLight1">#0E5A41</Color>
+    <Color x:Key="SystemAccentColorLight2">#0E5A41</Color>
+    <Color x:Key="SystemAccentColorLight3">#0E5A41</Color>
+    <Color x:Key="SystemAccentColorDark1">#0E5A41</Color>
+    <Color x:Key="SystemAccentColorDark2">#0E5A41</Color>
+    <Color x:Key="SystemAccentColorDark3">#0E5A41</Color>
+</ResourceDictionary>

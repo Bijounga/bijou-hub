@@ -2,149 +2,123 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:BijouHub.Views"
-        Title="Edit Project" Height="640" Width="680"
+        Title="Edit project" Height="820" Width="760" MinWidth="460" MinHeight="420"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource BgBrush}">
     <Grid>
         <Rectangle Fill="{DynamicResource DotGridBrush}" Visibility="{DynamicResource ClassicChromeVisibility}" IsHitTestVisible="False"/>
-        <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="200"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="PROJECT NAME"/></TextBlock>
-                <TextBox x:Name="NameBox" FontSize="16"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1">
-                <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="LINKED MODE"/></TextBlock>
-                <ComboBox x:Name="ModeCombo" DisplayMemberPath="Name"/>
-            </StackPanel>
-        </Grid>
-
-        <Grid Grid.Row="1" Margin="0,0,0,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0">
-                <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="DEFAULT SESSION BUDGET (MINUTES, OPTIONAL)"/></TextBlock>
-                <TextBox x:Name="BudgetBox" Width="120" HorizontalAlignment="Left"/>
-                <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,12,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="DUE DATE (OPTIONAL)"/></TextBlock>
-                <StackPanel Orientation="Horizontal">
-                    <Button x:Name="DueButton" Click="Due_Click" Padding="10,5" MinWidth="150" HorizontalContentAlignment="Left" Cursor="Hand"
-                            AutomationProperties.Name="Due date" ToolTip="Shown on the project's card on the home page">
+            <!-- The project itself: its name, and what's set about it in one line. -->
+            <StackPanel Margin="22,18,24,0">
+                <Grid Margin="-5,0,0,0">
+                    <TextBox x:Name="NameBox" Style="{StaticResource BareTextBox}" FontSize="24" FontWeight="{DynamicResource HeadingFontWeight}" FontFamily="{DynamicResource HeadingFont}"
+                             MaxLength="200" AutomationProperties.Name="Project name" TextChanged="NameBox_TextChanged" PreviewKeyDown="NameBox_PreviewKeyDown"/>
+                    <TextBlock x:Name="NameHint" Text="Name this project" FontSize="24" FontFamily="{DynamicResource HeadingFont}" FontWeight="{DynamicResource HeadingFontWeight}"
+                               Foreground="{DynamicResource FaintTextBrush}" Margin="7,0,0,1" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                </Grid>
+                <WrapPanel Margin="0,10,0,0">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,8">
+                        <ComboBox x:Name="ChannelCombo" Width="190" AutomationProperties.Name="Channel" ToolTip="Channel" SelectionChanged="Field_Changed">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{Binding Color}"/>
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Style="{StaticResource GhostIconButton}" Click="ManageChannels_Click" Margin="2,0,0,0" Padding="7" ToolTip="Edit channels" AutomationProperties.Name="Manage channels">
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,8">
+                        <Button x:Name="DueButton" Click="Due_Click" Padding="11,6" Cursor="Hand" AutomationProperties.Name="Due date" ToolTip="Shown on the project's card on the home page">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="13" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="DueButtonText" Text="Due date" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ClearDueButton" Style="{StaticResource GhostIconButton}" Click="ClearDue_Click" Margin="2,0,0,0" Padding="7" Visibility="Collapsed"
+                                ToolTip="No due date" AutomationProperties.Name="Clear due date">
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE711;" FontSize="10" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                        <Popup x:Name="DuePopup" StaysOpen="False" AllowsTransparency="True" Placement="Bottom" PlacementTarget="{Binding ElementName=DueButton}" PopupAnimation="Fade">
+                            <views:DuePicker x:Name="DuePickerControl" ShowTime="False"/>
+                        </Popup>
+                    </StackPanel>
+                    <CheckBox x:Name="MainBox" Content="Main project" Margin="4,0,14,8" VerticalAlignment="Center" Click="Field_Changed"
+                              ToolTip="The one you're working on now in this channel: starred, first in the sidebar, and badged on the board"/>
+                    <Button x:Name="MoreButton" Style="{StaticResource QuietButton}" Click="More_Click" Margin="0,0,0,8" VerticalAlignment="Center" AutomationProperties.Name="Session settings"
+                            ToolTip="The mode a session on this project starts with, and how long it is">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE787;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="DueButtonText" Text="Set a date" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="MoreText" Text="Session settings" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock x:Name="MoreChevron" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="7,0,0,0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="ClearDueButton" Content="✕" Click="ClearDue_Click" Margin="6,0,0,0" Padding="8,5" Visibility="Collapsed"
-                            ToolTip="No due date" AutomationProperties.Name="Clear due date"/>
-                    <Popup x:Name="DuePopup" StaysOpen="False" AllowsTransparency="True" Placement="Bottom" PlacementTarget="{Binding ElementName=DueButton}" PopupAnimation="Fade">
-                        <views:DuePicker x:Name="DuePickerControl" ShowTime="False"/>
-                    </Popup>
-                </StackPanel>
+                </WrapPanel>
+                <WrapPanel x:Name="MorePanel" Visibility="Collapsed" Margin="0,2,0,4">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,20,8">
+                        <TextBlock Text="Starts in" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <ComboBox x:Name="ModeCombo" DisplayMemberPath="Name" Width="170" AutomationProperties.Name="Linked mode" SelectionChanged="Field_Changed"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,20,8">
+                        <TextBlock Text="Usual length" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox x:Name="BudgetBox" Width="66" AutomationProperties.Name="Session length in minutes" TextChanged="Field_Changed"/>
+                        <TextBlock Text="minutes" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </WrapPanel>
             </StackPanel>
-            <StackPanel Grid.Column="1" Margin="24,0,0,0">
-                <TextBlock Foreground="{DynamicResource SectionLabelBrush}" Margin="0,0,0,4"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="CHANNEL"/></TextBlock>
+
+            <!-- How far it is. -->
+            <StackPanel Grid.Row="1" Margin="24,10,24,0">
                 <DockPanel>
-                    <Button Content="Manage…" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,4" Click="ManageChannels_Click" AutomationProperties.Name="Manage channels"/>
-                    <ComboBox x:Name="ChannelCombo" AutomationProperties.Name="Channel">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{Binding Color}"/>
-                                    <TextBlock Text="{Binding Name}"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <Button x:Name="FoldButton" DockPanel.Dock="Right" Style="{StaticResource GhostIconButton}" Padding="7,6" Click="Fold_Click">
+                        <TextBlock x:Name="FoldGlyph" Style="{StaticResource IconGlyph}" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <Button x:Name="HideDoneButton" DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Click="HideDone_Click" VerticalAlignment="Center">
+                        <TextBlock x:Name="HideDoneText" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <!-- One line of text, so the two sizes stand on the same baseline. -->
+                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run Text="Steps" FontFamily="{DynamicResource HeadingFont}" FontWeight="{DynamicResource HeadingFontWeight}" FontSize="17"/><Run Text="   "/><Run x:Name="ProgressText" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}"/></TextBlock>
                 </DockPanel>
-                <CheckBox x:Name="MainBox" Content="Main project for this channel" Margin="0,8,0,0"
-                          ToolTip="The one you're working on now: starred, first in its channel, and badged on the board"/>
+                <Grid x:Name="ProgressTrack" Height="4" Margin="0,8,0,12" SizeChanged="ProgressTrack_SizeChanged">
+                    <Border Background="{DynamicResource SoftBorderBrush}" CornerRadius="2"/>
+                    <Border x:Name="ProgressFill" Background="{DynamicResource ProgressFillBrush}" CornerRadius="2" HorizontalAlignment="Left" Width="0"/>
+                </Grid>
             </StackPanel>
+
+            <views:StepsList x:Name="Steps" Grid.Row="2" Margin="16,0,8,0"/>
+
+            <Border Grid.Row="3" BorderBrush="{DynamicResource SoftBorderBrush}" BorderThickness="0,1,0,0" Padding="24,12">
+                <Grid>
+                    <DockPanel x:Name="FooterRow">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Cancel" MinWidth="86" Margin="0,0,8,0" Click="Cancel_Click"/>
+                            <Button x:Name="SaveButton" Content="Save" MinWidth="86" Style="{DynamicResource AccentButton}" Click="Save_Click" ToolTip="Ctrl + S"/>
+                        </StackPanel>
+                        <StackPanel x:Name="UndoRow" Orientation="Horizontal" Visibility="Hidden">
+                            <TextBlock x:Name="UndoText" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" MaxWidth="290" TextTrimming="CharacterEllipsis"/>
+                            <Button Style="{StaticResource QuietButton}" Content="Undo" Foreground="{DynamicResource AccentBrush}" Margin="6,0,0,0" Click="Undo_Click" AutomationProperties.Name="Undo"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel x:Name="LeaveRow" Visibility="Collapsed">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Keep editing" Margin="0,0,8,0" Click="KeepEditing_Click"/>
+                            <Button Content="Don't save" Margin="0,0,8,0" Click="Discard_Click"/>
+                            <Button x:Name="LeaveSaveButton" Content="Save" MinWidth="76" Style="{DynamicResource AccentButton}" Click="Save_Click" AutomationProperties.Name="Save and close"/>
+                        </StackPanel>
+                        <TextBlock Text="Save your changes?" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </Grid>
+            </Border>
         </Grid>
-
-        <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,0,0,6">
-            <TextBlock Foreground="{DynamicResource SectionLabelBrush}" VerticalAlignment="Center"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="GOALS"/></TextBlock>
-            <Button Content="+ Goal" DockPanel.Dock="Right" Click="AddGoal_Click"/>
-        </DockPanel>
-
-        <ScrollViewer x:Name="GoalsScrollViewer" Grid.Row="3" VerticalScrollBarVisibility="Auto">
-            <ListBox x:Name="GoalsList" BorderThickness="0" Background="Transparent"
-                     ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     PreviewMouseWheel="GoalsList_PreviewMouseWheel">
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusBase}" Padding="10,8" Margin="0,0,0,8">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="60"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="⠿" Foreground="{DynamicResource DragHandleBrush}" Margin="0,0,8,0"
-                                               VerticalAlignment="Center" Cursor="SizeAll" ToolTip="Drag to reorder"/>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding IsComplete}" Margin="0,0,8,0" VerticalAlignment="Center"
-                                              Visibility="{Binding SubGoals.Count, Converter={StaticResource CountToVisibilityConverter}}"/>
-                                    <TextBox Grid.Column="2" x:Name="GoalNameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalAlignment="Center"
-                                             KeyDown="GoalNameBox_KeyDown"/>
-                                    <TextBox Grid.Column="3" Text="{Binding Weight, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="Weight %" LostFocus="WeightBox_LostFocus"/>
-                                    <Button Grid.Column="4" Content="+ Sub" Padding="6,2" Margin="0,0,4,0" Click="AddSubGoal_Click" Tag="{Binding}"/>
-                                    <Button Grid.Column="5" Content="Remove" Padding="6,2" Click="RemoveGoal_Click" Tag="{Binding}"/>
-                                </Grid>
-
-                                <ListBox x:Name="SubGoalsList" ItemsSource="{Binding SubGoals}" Margin="34,8,0,0"
-                                         BorderThickness="0" Background="Transparent"
-                                         ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                         Loaded="SubGoalsList_Loaded" Tag="{Binding}">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="0,0,0,4">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="60"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="⠿" Foreground="{DynamicResource DragHandleBrush}" Margin="0,0,8,0"
-                                                           VerticalAlignment="Center" Cursor="SizeAll" ToolTip="Drag to reorder"/>
-                                                <CheckBox Grid.Column="1" IsChecked="{Binding IsComplete}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                <TextBox Grid.Column="2" x:Name="SubGoalNameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalAlignment="Center"
-                                                         KeyDown="SubGoalNameBox_KeyDown"/>
-                                                <TextBox Grid.Column="3" Text="{Binding Weight, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="Weight %" LostFocus="WeightBox_LostFocus"/>
-                                                <Button Grid.Column="4" Content="Remove" Padding="6,2" Click="RemoveSubGoal_Click" Tag="{Binding}"/>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-        </ScrollViewer>
-
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Cancel" Width="90" Margin="0,0,8,0" Click="Cancel_Click"/>
-            <Button Content="Save" Width="90" Style="{DynamicResource AccentButton}" Click="Save_Click"/>
-        </StackPanel>
-    </Grid>
     </Grid>
 </Window>

@@ -22,11 +22,14 @@ X = "{http://schemas.microsoft.com/winfx/2006/xaml}"
 P = "{http://schemas.microsoft.com/winfx/2006/xaml/presentation}"
 
 # Kept in step with Services/ThemeService.LightThemes on Windows.
-LIGHT = {"Light", "Aero", "Aqua", "Dos", "Vaporwave", "Y2kChrome", "DoodleClub", "Fable"}
+LIGHT = {"Light", "Scholar", "Aero", "Aqua", "Dos", "Vaporwave", "Y2kChrome", "DoodleClub", "Fable"}
 
 INTER = "fonts:Inter#Inter"
 FONT_MAP = {
     "Segoe UI": INTER,
+    "Segoe UI Variable Text": INTER,
+    "Segoe UI Variable Display": INTER,
+    "Sitka Heading": "Iowan Old Style",
     "Bahnschrift": "Avenir Next Condensed",
     "Corbel": "Avenir Next",
     "Candara": "Avenir Next",

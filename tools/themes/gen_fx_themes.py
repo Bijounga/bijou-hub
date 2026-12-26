@@ -633,6 +633,42 @@ THEMES["Light"] = dict(blurb="MacBook Light — a soft macOS desktop: frosted wh
     font("TimerFont", "Segoe UI"), weight("TimerFontWeight", "Light"),
 ])
 
+# ------------------------------------------------------------------ Scholar (new art direction)
+THEMES["Scholar"] = dict(blurb="Scholar — clean paper on a green desk: near-black ink, pine for what you act on, brass for progress and stars.", res=[
+    *tokens("#F3F4EE", "#F8F9F5", "#FFFFFF", "#E1E9DE", "#10201A", "#47574F", "#5F6D66", "#C6CEC6", "#E0E5DD",
+            "#0E5A41", "#8A5F00", "#97325C", "#AD271B", "#2B7A3E", "Segoe UI Variable Text, Segoe UI",
+            heading="Sitka Heading, Georgia", radius=9),
+    weight("HeadingFontWeight", "Bold"),
+    color("TitleBarColor", "#12412F"), color("TitleBarTextColor", "#F4F1E4"),
+    image("WallpaperBrush", "scholar.jpg"),
+    thick("ShellPadding", "10,4,10,10"), thick("SidebarMargin", "0,0,10,0"),
+    solid("SidebarBrush", "#EFF2EA"), solid("SidebarEdgeBrush", a("#FFFFFF", 0.35)),
+    solid("ContentBrush", "#FBFCF9"), solid("ContentEdgeBrush", a("#FFFFFF", 0.35)),
+    corner("PanelRadius", "12"), corner("PanelTopRadius", "11,11,0,0"),
+    shadow("PanelShadow", "#04140F", 26, 8, 0.38),
+    solid("SidebarHeaderEdgeBrush", "#00000000"), thick("SidebarHeaderBorderThickness", "0"), solid("SidebarHeaderInkBrush", "#10201A"),
+    solid("FxBtnBrush", "#FFFFFF"), solid("FxBtnEdgeBrush", "#C6CEC6"), corner("FxBtnRadius", "8"),
+    corner("FxTileRadius", "10"), solid("FxBtnInkBrush", "#10201A"),
+    shadow("FxBtnShadow", "#10201A", 3, 1, 0.10), shadow("FxBtnHoverEffect", "#10201A", 6, 2, 0.16),
+    solid("FxHoverWashBrush", a("#0E5A41", 0.05)), solid("FxPressWashBrush", a("#0E5A41", 0.12)),
+    lin("FxPrimaryBrush", [("#176B4F", 0), ("#0C4D37", 1)]), solid("FxPrimaryEdgeBrush", "#0A402E"),
+    solid("FxPrimaryInkBrush", "#FCFAF0"), shadow("FxPrimaryShadow", "#0A402E", 5, 2, 0.32),
+    shadow("FxPrimaryHoverEffect", "#0A402E", 10, 2, 0.42),
+    solid("FxRowBrush", a("#FFFFFF", 0.0)), solid("FxRowEdgeBrush", "#00000000"), corner("FxRowRadius", "8"),
+    solid("FxRowHoverBrush", a("#0E5A41", 0.07)),
+    solid("FxSelectedBrush", "#0E5A41"), solid("FxSelectedEdgeBrush", "#0E5A41"), solid("FxSelectedInkBrush", "#FCFAF0"),
+    solid("FxFieldBrush", "#FFFFFF"), solid("FxFieldEdgeBrush", "#B7C1B8"), corner("FxFieldRadius", "8"),
+    solid("FxFieldInkBrush", "#10201A"), solid("FxFieldFocusBrush", "#0E5A41"), shadow("FxFieldFocusGlow", "#0E5A41", 6, 0, 0.32),
+    solid("FxPopupBrush", "#FFFFFF"), solid("FxPopupEdgeBrush", "#C6CEC6"), corner("FxPopupRadius", "10"),
+    shadow("FxPopupShadow", "#04140F", 22, 7, 0.24),
+    solid("FxCheckBrush", "#FFFFFF"), solid("FxCheckEdgeBrush", "#7C8A82"), corner("FxCheckRadius", "5"),
+    solid("FxCheckOnBrush", "#0E5A41"), solid("FxCheckOnEdgeBrush", "#0E5A41"), solid("FxCheckMarkBrush", "#FCFAF0"),
+    solid("FxThumbBrush", a("#10201A", 0.32)),
+    lin("ProgressFillBrush", [("#B07A10", 0), ("#D39A2C", 1)], "0,0", "1,0"),
+    font("TimerFont", "Segoe UI Variable Display, Segoe UI"), weight("TimerFontWeight", "SemiBold"),
+    vis("GoalBarVisibility", False), corner("GoalCardRadius", "9"),
+])
+
 # ------------------------------------------------------------------ Midnight (new art direction)
 THEMES["Midnight"] = dict(blurb="Midnight — a quiet night sky with a teal aurora; dark glass, nothing loud.", res=[
     *tokens("#0A0B0D", "#0F1014", a("#16181E", 0.85), "#1C1F27", "#ECE9E2", "#9A9DA6", "#63656F", "#262A33", "#1A1B21",

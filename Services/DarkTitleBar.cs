@@ -24,7 +24,10 @@ public static class DarkTitleBar
         {
             var hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return;
-            int useDark = ThemeService.IsLight(ThemeService.CurrentThemeName) ? 0 : 1;
+            // The window buttons have to show on the caption's own color: a light theme can have a dark one.
+            int useDark = Application.Current.TryFindResource("TitleBarColor") is System.Windows.Media.Color bar
+                ? (0.299 * bar.R + 0.587 * bar.G + 0.114 * bar.B < 128 ? 1 : 0)
+                : ThemeService.IsLight(ThemeService.CurrentThemeName) ? 0 : 1;
             DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
 
             int caption = ColorRef(Application.Current.TryFindResource("TitleBarColor"));

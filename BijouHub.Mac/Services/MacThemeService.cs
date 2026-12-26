@@ -16,6 +16,7 @@ public static class MacThemeService
     {
         new("Dark", "Dark", "#030405", "#33E1FF"),
         new("Midnight", "Midnight", "#0C1526", "#4FD1C5"),
+        new("Scholar", "Scholar", "#F6F7F2", "#0E5A41"),
         new("Light", "MacBook Light", "#F5F5F7", "#0A64C8"),
         new("HighContrast", "High Contrast", "#000000", "#00E5FF"),
         new("Monochrome", "Monochrome", "#1C1D21", "#E8E8E8"),

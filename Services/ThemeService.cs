@@ -12,7 +12,7 @@ public static class ThemeService
     // Order is the order the Theme window lists them in.
     public static readonly string[] ThemeNames =
     {
-        "Dark", "Midnight", "Light", "HighContrast", "Monochrome",
+        "Dark", "Midnight", "Scholar", "Light", "HighContrast", "Monochrome",
         "Aero", "AeroDark", "Aqua", "Dos", "Vaporwave",
         "Y2kChrome", "Y2kGunmetal", "Studio", "DoodleClub", "Fable", "Fantasy", "NervClassic"
     };
@@ -21,7 +21,7 @@ public static class ThemeService
     // matching light/dark native window titlebar (see DarkTitleBar.Apply).
     private static readonly HashSet<string> LightThemes = new()
     {
-        "Light", "Aero", "Aqua", "Dos", "Vaporwave", "Y2kChrome", "DoodleClub", "Fable"
+        "Light", "Scholar", "Aero", "Aqua", "Dos", "Vaporwave", "Y2kChrome", "DoodleClub", "Fable"
     };
 
     // Which control-template set (Styles/*.xaml) each theme pairs with; unlisted themes use
@@ -31,6 +31,7 @@ public static class ThemeService
         ["NervClassic"] = "ControlsNerv",
         ["Midnight"] = "ControlsFx",
         ["Light"] = "ControlsFx",
+        ["Scholar"] = "ControlsFx",
         ["Aero"] = "ControlsFx",
         ["AeroDark"] = "ControlsFx",
         ["Aqua"] = "ControlsFx",

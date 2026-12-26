@@ -72,6 +72,15 @@ body{background:
   radial-gradient(ellipse 45% 40% at 62% 52%, rgba(170,80,255,.08), transparent 75%),
   #070914;}""", body="")
 
+# ---- Scholar (new): a reading room's green cloth, lit from above ----
+walls["scholar"] = dict(css="""
+body{background:
+  repeating-linear-gradient(45deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px),
+  repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 3px),
+  radial-gradient(ellipse 80% 70% at 30% 0%, rgba(74,150,118,.42), rgba(74,150,118,0) 72%),
+  radial-gradient(ellipse 90% 80% at 100% 100%, rgba(4,20,15,.55), rgba(4,20,15,0) 70%),
+  linear-gradient(170deg, #14493A 0%, #0D3329 100%);}""", body="")
+
 # ---- Fable (new): aged parchment, fibres, burnt vignette ----
 walls["fable"] = dict(css="""
 body{background:#e3cf9c}

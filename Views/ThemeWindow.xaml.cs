@@ -15,6 +15,7 @@ public partial class ThemeWindow : Window
     {
         ("Dark", "Dark", "#030405", "#33E1FF"),
         ("Midnight", "Midnight", "#0C1526", "#4FD1C5"),
+        ("Scholar", "Scholar", "#F6F7F2", "#0E5A41"),
         ("Light", "MacBook Light", "#F5F5F7", "#0A64C8"),
         ("HighContrast", "High Contrast", "#000000", "#00E5FF"),
         ("Monochrome", "Monochrome", "#1C1D21", "#E8E8E8"),

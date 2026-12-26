@@ -289,8 +289,18 @@
                                 <DockPanel Grid.Column="1">
                                     <!-- ★ marks the channel's main project. -->
                                     <TextBlock DockPanel.Dock="Right" Text="★" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Main project"
-                                               Foreground="{DynamicResource HazardBrush}"
-                                               Visibility="{Binding IsMain, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                               Visibility="{Binding IsMain, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Setter Property="Foreground" Value="{DynamicResource HazardBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis"/>
                                 </DockPanel>
                             </Grid>
@@ -656,7 +666,7 @@
 
                 <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
                     <Button Style="{DynamicResource AccentButton}" Padding="20,9" Click="Launch_Click" AutomationProperties.Name="Launch"
-                            ToolTip="Launch the mode and count up, with no time limit"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Launch" VerticalAlignment="Center"/></StackPanel></Button>
+                            ToolTip="Launch the mode and count up, with no time limit"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Launch" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
                     <Button Margin="8,0,0,0" Padding="11,9" Click="EditMode_Click" ToolTip="Edit mode" AutomationProperties.Name="Edit mode"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="14"/></Button>
                     <Button Margin="8,0,0,0" Padding="11,9" Click="DeleteMode_Click" ToolTip="Delete mode" AutomationProperties.Name="Delete mode"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE74D;" FontSize="14"/></Button>
                 </StackPanel>
@@ -784,7 +794,7 @@
                             </StackPanel>
                         </ContentControl>
 
-                        <Border Width="320" Height="14" CornerRadius="7" Background="{DynamicResource CardBrush}"
+                        <Border Width="320" Height="14" CornerRadius="7" Background="{DynamicResource SoftBorderBrush}"
                                 HorizontalAlignment="Left" Margin="0,0,0,4">
                             <Border x:Name="ProjectProgressFill" Width="0" Height="14" CornerRadius="7"
                                     Background="{DynamicResource ProgressFillBrush}" HorizontalAlignment="Left"/>
@@ -798,12 +808,12 @@
                                 <DataTemplate>
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="4"/>
+                                            <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <Border Grid.Column="0" Background="{DynamicResource AccentBrush}" Effect="{DynamicResource GlowGoalBar}"/>
+                                        <Border Grid.Column="0" Width="4" Background="{DynamicResource AccentBrush}" Effect="{DynamicResource GlowGoalBar}" Visibility="{DynamicResource GoalBarVisibility}"/>
                                         <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                                BorderThickness="1" Padding="10,8">
+                                                BorderThickness="1" CornerRadius="{DynamicResource GoalCardRadius}" Padding="10,8">
                                             <StackPanel>
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
@@ -857,7 +867,7 @@
                         </ItemsControl>
 
                         <WrapPanel Margin="0,0,0,12">
-                            <Button Style="{DynamicResource AccentButton}" Padding="20,9" Click="StartProjectSession_Click" Margin="0,0,8,8" AutomationProperties.Name="Start session"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Start" VerticalAlignment="Center"/></StackPanel></Button>
+                            <Button Style="{DynamicResource AccentButton}" Padding="20,9" Click="StartProjectSession_Click" Margin="0,0,8,8" AutomationProperties.Name="Start session"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Start" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel></Button>
                             <Button Padding="11,9" Click="LogTime_Click" Margin="0,0,8,8" ToolTip="Log time you worked away from BijouHub" AutomationProperties.Name="Log time"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE823;" FontSize="14"/></Button>
                             <Button Padding="11,9" Click="EditProject_Click" Margin="0,0,8,8" ToolTip="Edit project" AutomationProperties.Name="Edit project"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="14"/></Button>
                             <Button Padding="11,9" Click="DeleteProject_Click" Margin="0,0,8,8" ToolTip="Delete project" AutomationProperties.Name="Delete project"><TextBlock Style="{StaticResource IconGlyph}" Text="&#xE74D;" FontSize="14"/></Button>

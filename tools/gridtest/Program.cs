@@ -1,7 +1,7 @@
 // Tests for the shared logic behind the calendar and My Day (no UI, no mouse): the time grid's drag
 // gestures and overlap lanes, planning a day, what Home points at, and carrying tasks over midnight.
 //   dotnet run --project tools/gridtest          everything
-//   dotnet run --project tools/gridtest -- day   just planning the day (quick)
+//   dotnet run --project tools/gridtest -- day   just planning the day and a video's steps (quick)
 using System.Text.Json;
 using BijouHub.Models;
 using BijouHub.Services;
@@ -12,6 +12,7 @@ int fails = 0;
 void Check(bool ok, string msg) { if (ok) Console.WriteLine("  ok    " + msg); else { Console.WriteLine("  FAIL  " + msg); fails++; } }
 
 Morning.Run(Check);
+StepEditing.Run(Check);
 if (args.Contains("day")) { Console.WriteLine(fails == 0 ? "ALL CHECKS PASSED" : $"{fails} FAILED"); return; }
 
 // 7 days, 700px wide (100px a day), 60px an hour (1px a minute), snap 15.

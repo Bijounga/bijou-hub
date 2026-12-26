@@ -22,6 +22,7 @@ public partial class MainWindow
     private TasksPopoutWindow? _tasksPopout;
     private string _popoutScope = AllScope;
     private bool _popoutCalendar;
+    private bool _popoutMonth; // the calendar shows a month, not a week
     private DateTime _popoutDay = DateTime.Today;
 
     private void TasksPopoutToggle_Click(object? sender, RoutedEventArgs e) => ToggleTasksPopout();
@@ -97,10 +98,11 @@ public partial class MainWindow
         var groups = ScopeGroups();
         if (_popoutScope is not (AllScope or MyDayScope) && !groups.Contains(_popoutScope)) _popoutScope = EditingGroup;
 
-        // Tasks / Calendar are a pair of icon tabs, so they read as a different thing from the pills below.
+        // Tasks / Week / Month are icon tabs, so they read as a different thing from the pills below.
         var tabs = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
         tabs.Children.Add(PopoutModeTab("tasks", "Tasks", "Popout tasks view", !_popoutCalendar, () => SetPopoutMode(false)));
-        tabs.Children.Add(PopoutModeTab("calendar", "Calendar", "Popout calendar view", _popoutCalendar, () => SetPopoutMode(true)));
+        tabs.Children.Add(PopoutModeTab("week", "Week", "Popout calendar view", _popoutCalendar && !_popoutMonth, () => SetPopoutMode(true)));
+        tabs.Children.Add(PopoutModeTab("calendar", "Month", "Popout month view", _popoutCalendar && _popoutMonth, () => SetPopoutMode(true, month: true)));
         window.HeaderPills.Children.Clear();
         window.HeaderPills.Children.Add(new Border
         {
@@ -172,10 +174,10 @@ public partial class MainWindow
         return row;
     }
 
-    private void SetPopoutMode(bool calendar)
+    private void SetPopoutMode(bool calendar, bool month = false)
     {
-        _popoutCalendar = calendar;
-        if (calendar) _popoutDay = DateTime.Today;
+        if (calendar && !_popoutCalendar) _popoutDay = DateTime.Today; // between week and month, the picked day stays
+        (_popoutCalendar, _popoutMonth) = (calendar, month);
         RefreshTasksPopout();
     }
 
@@ -199,17 +201,20 @@ public partial class MainWindow
         window.TopBar.Children.Add(tabs);
     }
 
-    // ‹ Thursday, Oct 8 › Today, a strip of the week, and that day's agenda below.
+    // ‹ Thursday, Oct 8 › Today, a strip of the week (or ‹ October 2026 › and the month), and that day's agenda below.
     private void BuildPopoutCalendar(TasksPopoutWindow window)
     {
-        var next = CalPill("›", false, () => ShiftPopoutDay(1), "Popout next day");
+        var step = _popoutMonth ? "month" : "day";
+        var next = CalPill("›", false, () => ShiftPopoutDay(1), "Popout next " + step);
         var today = CalPill("Today", false, () => { _popoutDay = DateTime.Today; RefreshTasksPopout(); }, "Popout today");
-        var prev = CalPill("‹", false, () => ShiftPopoutDay(-1), "Popout previous day");
+        today.IsVisible = _popoutDay.Date != DateTime.Today; // or it's already there
+        var prev = CalPill("‹", false, () => ShiftPopoutDay(-1), "Popout previous " + step);
         prev.Margin = new Thickness(0);
         next.Margin = today.Margin = new Thickness(6, 0, 0, 0);
         var title = new TextBlock
         {
-            Text = DayHeading(_popoutDay), FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+            Text = _popoutMonth ? _popoutDay.ToString("MMMM yyyy", CultureInfo.CurrentCulture) : DayHeading(_popoutDay),
+            FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(10, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis
         };
         var nav = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
@@ -222,10 +227,23 @@ public partial class MainWindow
         nav.Children.Add(title);
         window.TopBar.Children.Add(nav);
 
+        RefreshEvents();
+        window.AgendaHost.Children.Clear();
+        if (_popoutMonth) BuildPopoutMonth(window);
+        else BuildPopoutWeek(window);
+
+        // That day's agenda: events, timed tasks, finished tasks and tracked work.
+        var dayEntries = CalendarEntries(_popoutDay.Date, _popoutDay.Date);
+        if (dayEntries.Count == 0)
+            window.AgendaHost.Children.Add(new TextBlock { Text = "Nothing on this day.", FontSize = 12, Margin = new Thickness(0, _popoutMonth ? 0 : 8, 0, 0), Foreground = Brush("MutedTextBrush") });
+        foreach (var entry in dayEntries) window.AgendaHost.Children.Add(BuildEntryRow(entry, interactive: false));
+    }
+
+    private void BuildPopoutWeek(TasksPopoutWindow window)
+    {
         // The week strip: a button per day, with a dot when something's on it.
         var first = CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
         var weekStart = _popoutDay.Date.AddDays(-(((int)_popoutDay.DayOfWeek - (int)first + 7) % 7));
-        RefreshEvents();
         var counts = CalendarEntries(weekStart, weekStart.AddDays(6)).GroupBy(e => e.Day).ToDictionary(g => g.Key, g => g.Count());
         var strip = new UniformGrid { Rows = 1 };
         for (var i = 0; i < 7; i++)
@@ -256,18 +274,67 @@ public partial class MainWindow
             strip.Children.Add(button);
         }
         window.TopBar.Children.Add(strip);
-
-        // That day's agenda: events, timed tasks, finished tasks and tracked work.
-        window.AgendaHost.Children.Clear();
-        var dayEntries = CalendarEntries(_popoutDay.Date, _popoutDay.Date);
-        if (dayEntries.Count == 0)
-            window.AgendaHost.Children.Add(new TextBlock { Text = "Nothing on this day.", FontSize = 12, Margin = new Thickness(0, 8, 0, 0), Foreground = Brush("MutedTextBrush") });
-        foreach (var entry in dayEntries) window.AgendaHost.Children.Add(BuildEntryRow(entry, interactive: false));
     }
 
-    private void ShiftPopoutDay(int days)
+    // The month: a number a day, and up to three dots for what's on it. It scrolls with the agenda, so a short widget still shows both.
+    private void BuildPopoutMonth(TasksPopoutWindow window)
     {
-        _popoutDay = _popoutDay.AddDays(days);
+        var month = new DateTime(_popoutDay.Year, _popoutDay.Month, 1);
+        var days = ActivityCalendar.MonthGrid(month, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek);
+        days = days.Take(days.FindLastIndex(d => d.Month == month.Month) / 7 * 7 + 7).ToList(); // no week that's all next month
+        var entries = CalendarEntries(days[0], days[^1]).GroupBy(e => e.Day).ToDictionary(g => g.Key, g => g.ToList());
+
+        var names = new UniformGrid { Columns = 7 };
+        foreach (var day in days.Take(7))
+            names.Children.Add(new TextBlock { Text = CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(day.DayOfWeek), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3), Foreground = Brush("MutedTextBrush") });
+        var grid = new UniformGrid { Columns = 7 };
+        foreach (var day in days) grid.Children.Add(PopoutMonthDay(day, day.Month == month.Month, entries.GetValueOrDefault(day) ?? new List<ActivityEntry>()));
+        window.AgendaHost.Children.Add(names);
+        window.AgendaHost.Children.Add(grid);
+        window.AgendaHost.Children.Add(new TextBlock { Text = DayHeading(_popoutDay), FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 6) });
+    }
+
+    private Button PopoutMonthDay(DateTime day, bool inMonth, List<ActivityEntry> entries)
+    {
+        var selected = day == _popoutDay.Date;
+        var isToday = day == DateTime.Today;
+        var dots = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 4, Margin = new Thickness(0, 2, 0, 0) };
+        foreach (var entry in entries.OrderBy(e => e.Kind == ActivityKind.Session).ThenBy(IsFinished).Take(3))
+        {
+            var dot = DotFor(entry);
+            (dot.Width, dot.Height, dot.Margin) = (4, 4, new Thickness(1, 0));
+            dots.Children.Add(dot);
+        }
+        var button = new Button
+        {
+            Content = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = day.Day.ToString(), FontSize = 13, FontWeight = isToday || selected ? FontWeight.Bold : FontWeight.Normal, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Brush(isToday ? "AccentBrush" : inMonth ? "TextBrush" : "FaintTextBrush") },
+                    dots
+                }
+            },
+            Padding = new Thickness(0, 4), Margin = new Thickness(1), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Opacity = inMonth || selected ? 1 : 0.6,
+            Background = selected ? Brush("CardHoverBrush") : Brushes.Transparent, BorderBrush = selected ? Brush("AccentBrush") : Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center
+        };
+        if (entries.Count > 0)
+            ToolTip.SetTip(button, string.Join("\n", entries.Take(6).Select(e => e.At is DateTime at ? $"{at.ToString("h:mm tt", CultureInfo.InvariantCulture)}  {e.Title}" : e.Title)) + (entries.Count > 6 ? $"\n+{entries.Count - 6} more" : ""));
+        Avalonia.Automation.AutomationProperties.SetName(button, $"Popout day {day.ToString("MMM d", CultureInfo.InvariantCulture)}, {entries.Count} items");
+        button.Click += (_, _) => { _popoutDay = day; RefreshTasksPopout(); };
+        return button;
+    }
+
+    // A day on, or in the month view a month on: to today if it's in there, or else its first day.
+    private void ShiftPopoutDay(int by)
+    {
+        if (!_popoutMonth) _popoutDay = _popoutDay.AddDays(by);
+        else
+        {
+            var month = new DateTime(_popoutDay.Year, _popoutDay.Month, 1).AddMonths(by);
+            _popoutDay = month.Year == DateTime.Today.Year && month.Month == DateTime.Today.Month ? DateTime.Today : month;
+        }
         RefreshTasksPopout();
     }
 }

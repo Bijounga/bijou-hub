@@ -1,7 +1,9 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using BijouHub.Models;
 using BijouHub.Services;
@@ -16,6 +18,7 @@ public partial class ProjectEditorWindow : Window
         new FuncValueConverter<int, bool>(count => count != 0);
 
     private readonly Project _project;
+    private readonly ObservableCollection<Goal> _goals; // a copy, which Save puts back
 
     public ProjectEditorWindow() : this(new Project()) { }
 
@@ -26,7 +29,7 @@ public partial class ProjectEditorWindow : Window
 
         NameBox.Text = project.Name;
         BudgetBox.Text = project.DefaultTargetMinutes?.ToString(CultureInfo.InvariantCulture) ?? "";
-        GoalsList.ItemsSource = project.Goals;
+        GoalsList.ItemsSource = _goals = project.Clone().Goals;
         FillChannels(project.ChannelId);
         MainBox.IsChecked = project.IsMain;
 
@@ -82,34 +85,50 @@ public partial class ProjectEditorWindow : Window
             FillChannels(current);
     }
 
-    private void AddGoal_Click(object? sender, RoutedEventArgs e)
+    private void AddBox_KeyDown(object? sender, KeyEventArgs e)
     {
-        _project.Goals.Add(new Goal { Name = "New Goal", Weight = 100 });
+        if (e.Key != Key.Enter) return;
+        TakeAdded(sender as TextBox);
+        e.Handled = true;
+    }
+
+    // What was typed counts, entered or not.
+    private void AddBox_LostFocus(object? sender, RoutedEventArgs e) => TakeAdded(sender as TextBox);
+
+    private void TakeAdded(TextBox? box)
+    {
+        if (box == null || StepEdits.Lines(box.Text) is not { Count: > 0 } names) return;
+        box.Text = "";
+        var into = (box.Tag as Goal)?.SubGoals ?? _goals;
+        foreach (var name in names) StepEdits.Add(into, name);
+        box.BringIntoView();
     }
 
     private void RemoveGoal_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: Goal goal })
-            _project.Goals.Remove(goal);
+            StepEdits.Remove(_goals, goal);
     }
 
     private void AddSubGoal_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: Goal goal })
-            goal.SubGoals.Add(new Goal { Name = "New Sub-Goal", Weight = 100 });
+            StepEdits.Add(goal.SubGoals, "New step");
     }
 
     private void RemoveSubGoal_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: Goal subGoal }) return;
-        foreach (var goal in _project.Goals)
-        {
-            if (goal.SubGoals.Remove(subGoal)) return;
-        }
+        foreach (var goal in _goals) StepEdits.Remove(goal.SubGoals, subGoal);
     }
 
     private void Save_Click(object? sender, RoutedEventArgs e)
     {
+        if (FocusManager?.GetFocusedElement() is TextBox typing && (typing == AddGoalBox || typing.Tag is Goal)) TakeAdded(typing);
+        StepEdits.Tidy(_goals);
+        _project.Goals.Clear();
+        foreach (var goal in _goals) _project.Goals.Add(goal);
+
         var name = NameBox.Text?.Trim();
         if (!string.IsNullOrEmpty(name))
             _project.Name = name;
