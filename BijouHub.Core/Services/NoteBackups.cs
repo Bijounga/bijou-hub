@@ -3,20 +3,22 @@ using BijouHub.Models;
 
 namespace BijouHub.Services;
 
-// A copy of each video's notes on this computer only, kept apart from the synced file: one file per video per day, the
-// last 14 days.
+// A copy of every note on this computer only, kept apart from the synced files: one file per note per day, the last
+// 14 days.
 public static class NoteBackups
 {
-    public static void Keep(Project project)
+    public static void Keep(Project project) => Keep(project.Name, project.Id[..Math.Min(8, project.Id.Length)], project.NotesPlainText);
+
+    // `id` tells apart two with the same name.
+    public static void Keep(string name, string id, string? notes)
     {
-        var notes = project.NotesPlainText;
         if (string.IsNullOrWhiteSpace(notes)) return;
         try
         {
             var folder = Path.Combine(DataPaths.LocalDir, "note-backups");
             Directory.CreateDirectory(folder);
-            var safe = string.Concat(project.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-            var file = Path.Combine(folder, $"{DateTime.Today:yyyy-MM-dd} {safe} {project.Id[..Math.Min(8, project.Id.Length)]}.txt");
+            var safe = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            var file = Path.Combine(folder, $"{DateTime.Today:yyyy-MM-dd} {safe} {id}.txt");
             if (File.Exists(file))
             {
                 var before = File.ReadAllText(file);

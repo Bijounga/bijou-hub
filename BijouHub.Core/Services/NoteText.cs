@@ -9,7 +9,7 @@ public static class NoteText
     // Line endings and blank lines at the end don't make them different notes.
     public static bool Same(string? a, string? b) => Clean(a) == Clean(b);
 
-    private static string Clean(string? text) => (text ?? "").Replace("\r\n", "\n").TrimEnd();
+    private static string Clean(string? text) => (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd();
 
     // What makes a line the same line: ticking its box, or a space at the end, doesn't change that.
     public static string Key(string line)
@@ -41,6 +41,29 @@ public static class NoteText
         }
         return place < 0 ? Math.Min(caret, after.Length) : place + Math.Min(caret - start, line.Length);
     }
+
+    // ---------- Moving lines from one note to another ----------
+
+    // The whole lines a selection touches, taken out. What's left closes up, but a gap between two parts stays a gap.
+    public static (string Left, string Taken) TakeLines(string text, int start, int length)
+    {
+        start = Math.Clamp(start, 0, text.Length);
+        var end = Math.Clamp(start + Math.Max(0, length), start, text.Length);
+        if (end > start && text[end - 1] == '\n') end--; // up to the start of a line isn't that line too
+        var from = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1;
+        var to = text.IndexOf('\n', end) is >= 0 and var at ? at : text.Length;
+
+        var (before, after) = (text[..from], text[to..]);
+        var (above, below) = (before.TrimEnd(), after.TrimStart('\r', '\n'));
+        var gap = before.Length > 0 && Lines(before + "|").Reverse().Skip(1).TakeWhile(l => l.Trim().Length == 0).Any() || after.Replace("\r", "").StartsWith("\n\n", StringComparison.Ordinal);
+        var line = text.Contains("\r\n") ? "\r\n" : "\n";
+        var left = above.Length == 0 ? below : below.Trim().Length == 0 ? above : above + line + (gap ? line : "") + below;
+        return (left, text[from..to].Trim('\r', '\n'));
+    }
+
+    // They go at the end.
+    public static string AddLines(string? text, string lines) =>
+        string.IsNullOrWhiteSpace(text) ? lines : text.TrimEnd() + (text.Contains("\r\n") ? "\r\n" : "\n") + lines;
 
     // Every line of `part` is in `whole` too, in the same order.
     public static bool Covers(string? whole, string? part)

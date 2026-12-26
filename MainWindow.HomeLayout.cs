@@ -93,6 +93,7 @@ public partial class MainWindow
     {
         if (shape == _homeShape) return;
         _homeShape = shape;
+        FitHomeNotes();
         var (columns, rows) = (HomeGrid.ColumnDefinitions, HomeGrid.RowDefinitions);
         columns.Clear();
         rows.Clear();

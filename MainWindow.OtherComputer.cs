@@ -23,7 +23,11 @@ public partial class MainWindow
         _projectStore.NewsFound = _dailyStore.NewsFound = () => Dispatcher.BeginInvoke(TakeNews, DispatcherPriority.Background);
 
         _projectStore.Format = RichNotes.Refit;
-        _projectStore.BeforeTaking = ReadNotesEditor;
+        _projectStore.BeforeTaking = () =>
+        {
+            ReadNotesEditor();
+            _notesBook.Flush(saveProjects: false);
+        };
         _projectStore.Taken = ShowVideoNews;
         _projectStore.InUse = project => project == _activeProject;
 
@@ -40,7 +44,7 @@ public partial class MainWindow
     {
         if (_takingNews || ComponentDispatcher.IsThreadModal) return;
         TakeCalendarNews();
-        _notesWidget?.ReloadIfClean();
+        _notesBook.Reload();
         var (videos, day) = (_projectStore.HasNews, _dailyStore.HasNews);
         if (!videos && !day) return;
 
@@ -208,6 +212,8 @@ public partial class MainWindow
             NoteBackups.Keep(project);
             filled = true;
         }
-        if (filled) _projectStore.Save(_projects);
+        if (!filled) return;
+        _notesBook.ProjectsChanged();
+        _projectStore.Save(_projects);
     }
 }

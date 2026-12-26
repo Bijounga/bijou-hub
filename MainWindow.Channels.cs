@@ -78,6 +78,7 @@ public partial class MainWindow
         }
         UpdateTimerWidgetOptions();
         ApplyGoalChannelColors();
+        _notesBook?.ProjectsChanged(); // names, colors, and which ones there are
     }
 
     private void ChannelHeader_Click(object sender, RoutedEventArgs e)

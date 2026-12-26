@@ -69,7 +69,7 @@ public partial class MainWindow
         }
         if (_notesWidget != null) return;
 
-        var widget = new NotesWidgetWindow(new NotesStore()) { ShowActivated = !_openingAtStartup };
+        var widget = new NotesWidgetWindow(_notesBook, _settingsStore.Load().NotesWidgetTab) { ShowActivated = !_openingAtStartup };
         WidgetPlacement.Layer(widget, () => _widgetsOnTop);
         WidgetPlacement.Attach(widget, _settingsStore.Load().NotesWidget, true, place =>
         {
@@ -86,6 +86,13 @@ public partial class MainWindow
             settings.NotesWidget.TextSize = size;
             _settingsStore.Save(settings);
         });
+        widget.Pad.ProjectWanted += OpenProjectOfNotes;
+        widget.Pad.SelectedChanged += () =>
+        {
+            var settings = _settingsStore.Load();
+            settings.NotesWidgetTab = widget.Pad.Selected;
+            _settingsStore.Save(settings);
+        };
         widget.Closed += (_, _) => _notesWidget = null;
         _notesWidget = widget;
         widget.Show();

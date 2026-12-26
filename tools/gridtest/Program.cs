@@ -13,6 +13,7 @@ void Check(bool ok, string msg) { if (ok) Console.WriteLine("  ok    " + msg); e
 
 Morning.Run(Check);
 StepEditing.Run(Check);
+Notes.Run(Check);
 if (args.Contains("day")) { Console.WriteLine(fails == 0 ? "ALL CHECKS PASSED" : $"{fails} FAILED"); return; }
 
 // 7 days, 700px wide (100px a day), 60px an hour (1px a minute), snap 15.

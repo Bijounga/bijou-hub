@@ -28,6 +28,23 @@ public static class DataPaths
         "projects.json", "channels.json", "events.json", "sessions.json", "daily.json", "paces.json", "playlists.json", "task-order.json", "notes.txt"
     };
 
+    // Into a sync folder that's chosen for the first time, so nothing's left behind. What's there already stays.
+    public static void BringAlong(string to)
+    {
+        var from = SyncDir;
+        void Copy(string file)
+        {
+            var (source, target) = (Path.Combine(from, file), Path.Combine(to, file));
+            if (File.Exists(source) && !File.Exists(target)) File.Copy(source, target);
+        }
+
+        foreach (var file in SyncedFiles) Copy(file);
+        var topics = Path.Combine(from, TopicNotes.FolderName);
+        if (!Directory.Exists(topics)) return;
+        Directory.CreateDirectory(Path.Combine(to, TopicNotes.FolderName));
+        foreach (var file in Directory.GetFiles(topics, "*.txt")) Copy(Path.Combine(TopicNotes.FolderName, Path.GetFileName(file)));
+    }
+
     private static string EnsureDir(string dir)
     {
         Directory.CreateDirectory(dir);

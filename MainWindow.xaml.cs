@@ -114,6 +114,7 @@ public partial class MainWindow : Window
 
             if (IsSessionActive)
                 FinalizeSessionSilently();
+            _notesBook.Leave();
             _projectStore.Leave(_projects);
             SyncedFile.Flush();
         };
@@ -132,6 +133,7 @@ public partial class MainWindow : Window
         ModesList.ItemsSource = _modes;
 
         _projects = _projectStore.Load();
+        InitNotes();
         InitOtherComputer();
         InitChannels();
 
@@ -904,6 +906,7 @@ public partial class MainWindow : Window
         if (ProjectNews.RichPrint(rich) != ProjectNews.RichPrint(project.FreeformNotesXaml)) project.FreeformNotesXaml = rich;
         if (!NoteText.Same(text, project.NotesPlainText)) project.NotesPlainText = text;
         NoteBackups.Keep(project); // this PC's own disk is always there
+        _notesBook?.ProjectsChanged();
     }
 
     private string FormattedNotes()
@@ -1156,6 +1159,7 @@ public partial class MainWindow : Window
 
         _activeMode = mode;
         _activeProject = project;
+        _notesBook.SetSession(project);
         _activeGoal = goal;
         _activeTask = task;
         RefreshSessionTaskPickers();
@@ -1638,6 +1642,7 @@ public partial class MainWindow : Window
         var finishedMode = _activeMode;
         _activeMode = null;
         _activeProject = null;
+        _notesBook.SetSession(null);
         _activeGoal = null;
         _activeTask = null;
         _targetMinutes = null;
@@ -2596,13 +2601,8 @@ public partial class MainWindow : Window
         if (!hasExistingSyncedData)
         {
             // First time pointing here: bring existing data along so nothing's lost.
-            foreach (var fileName in DataPaths.SyncedFiles)
-            {
-                var source = System.IO.Path.Combine(DataPaths.SyncDir, fileName);
-                var dest = System.IO.Path.Combine(chosen, fileName);
-                if (File.Exists(source) && !File.Exists(dest))
-                    File.Copy(source, dest);
-            }
+            _notesBook.Flush();
+            DataPaths.BringAlong(chosen);
         }
 
         var settings = _settingsStore.Load();
@@ -2641,7 +2641,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (e.Key == Key.Tab && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) &&
+        if (e.Key == Key.Tab && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && _homeNotes?.IsKeyboardFocusWithin != true &&
             HomePanel.Visibility == Visibility.Visible && GoalScopeTabs.Visibility == Visibility.Visible)
         {
             CycleGoalScope(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1);

@@ -75,6 +75,11 @@ public class AppSettings
     public WidgetSettings TimerWidget { get; set; } = new();
     public WidgetSettings NotesWidget { get; set; } = new();
 
+    // Notes: the tabs that were added (see Services.NotesBook for what they're called), the same on Home and in the
+    // notes widget, and the one the widget was left on.
+    public List<string> NoteTabs { get; set; } = new();
+    public string? NotesWidgetTab { get; set; }
+
     // What the start-timer widget last had picked (project id, mode id, minutes; 0 for open-ended).
     public string? WidgetProjectId { get; set; }
     public string? WidgetModeId { get; set; }

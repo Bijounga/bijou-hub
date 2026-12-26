@@ -322,12 +322,7 @@ public partial class MainWindow : Window
         if (!hasData)
         {
             // First time pointing here: bring the existing data along so nothing's lost.
-            foreach (var file in DataPaths.SyncedFiles)
-            {
-                var source = Path.Combine(DataPaths.SyncDir, file);
-                var target = Path.Combine(chosen, file);
-                if (File.Exists(source) && !File.Exists(target)) File.Copy(source, target);
-            }
+            DataPaths.BringAlong(chosen);
         }
 
         SaveProjectNotes();

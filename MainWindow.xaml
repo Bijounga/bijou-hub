@@ -1210,24 +1210,33 @@
                     </StackPanel>
                 </ContentControl>
 
-                <!-- The day's notepad. -->
-                <ContentControl x:Name="NotesTile" Style="{StaticResource TileStyle}" Padding="20,16,14,14">
+                <!-- Notes: today's, general ones, a topic's or a project's, a tab each (MainWindow.Notes.cs). -->
+                <ContentControl x:Name="NotesTile" Style="{StaticResource TileStyle}" Padding="16,16,16,16">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource TileTitle}" Margin="0,0,0,8"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="Notes for today"/></TextBlock>
-                        <!-- Notes from earlier days, kept (greyed) until you delete them. -->
-                        <StackPanel x:Name="PastNotesPanel" DockPanel.Dock="Bottom" Visibility="Collapsed">
-                            <TextBlock Text="Earlier notes" Foreground="{DynamicResource MutedTextBrush}" FontSize="13" Margin="0,12,0,4"/>
-                            <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto" Focusable="False">
-                                <StackPanel x:Name="PastNotesList"/>
-                            </ScrollViewer>
-                        </StackPanel>
-                        <Grid>
-                            <TextBox x:Name="DailyNotesBox" Style="{StaticResource BareNotes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"
-                                     VerticalScrollBarVisibility="Auto" FontSize="14.5" TextChanged="DailyNotesBox_TextChanged"
-                                     LostKeyboardFocus="DailyNotesBox_LostKeyboardFocus" AutomationProperties.Name="Notes for today"/>
-                            <TextBlock x:Name="DailyNotesHint" Text="Anything on your mind" FontSize="14.5" Margin="2,1,0,0" IsHitTestVisible="False" VerticalAlignment="Top"
-                                       Foreground="{DynamicResource FaintTextBrush}"/>
-                        </Grid>
+                        <DockPanel DockPanel.Dock="Top" Margin="4,0,4,8">
+                            <!-- Only when something can't be read or saved. -->
+                            <TextBlock x:Name="NotesTrouble" DockPanel.Dock="Right" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"/>
+                            <TextBlock Style="{StaticResource TileTitle}" Margin="0"><Run Text="{DynamicResource SectionPrefix}"/><Run Text="Notes"/></TextBlock>
+                        </DockPanel>
+                        <Decorator x:Name="NotesHolder">
+                            <!-- What the Today tab shows. -->
+                            <DockPanel x:Name="TodayNotes" Margin="13,10,8,8" Visibility="Collapsed">
+                                <!-- Notes from earlier days, kept (greyed) until you delete them. -->
+                                <StackPanel x:Name="PastNotesPanel" DockPanel.Dock="Bottom" Visibility="Collapsed">
+                                    <TextBlock Text="Earlier notes" Foreground="{DynamicResource MutedTextBrush}" FontSize="13" Margin="0,12,0,4"/>
+                                    <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <StackPanel x:Name="PastNotesList"/>
+                                    </ScrollViewer>
+                                </StackPanel>
+                                <Grid>
+                                    <TextBox x:Name="DailyNotesBox" Style="{StaticResource BareNotes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"
+                                             VerticalScrollBarVisibility="Auto" FontSize="14.5" TextChanged="DailyNotesBox_TextChanged"
+                                             LostKeyboardFocus="DailyNotesBox_LostKeyboardFocus" AutomationProperties.Name="Notes for today"/>
+                                    <TextBlock x:Name="DailyNotesHint" Text="Anything on your mind" FontSize="14.5" Margin="2,1,0,0" IsHitTestVisible="False" VerticalAlignment="Top"
+                                               Foreground="{DynamicResource MutedTextBrush}"/>
+                                </Grid>
+                            </DockPanel>
+                        </Decorator>
                     </DockPanel>
                 </ContentControl>
 

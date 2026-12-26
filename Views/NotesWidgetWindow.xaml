@@ -38,21 +38,7 @@
                 <TextBlock Text="Notes" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"/>
             </DockPanel>
 
-            <TextBox x:Name="NotesBox" Grid.Row="1" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
-                     VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="True" FontSize="14" Padding="10,8"
-                     Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}"
-                     CaretBrush="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                     TextChanged="NotesBox_TextChanged" AutomationProperties.Name="Notes">
-                <!-- The theme's text box centers its text vertically, which suits one line, not a page. -->
-                <TextBox.Template>
-                    <ControlTemplate TargetType="TextBox">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource CornerRadiusBase}">
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Stretch"/>
-                        </Border>
-                    </ControlTemplate>
-                </TextBox.Template>
-            </TextBox>
+            <Decorator x:Name="PadHolder" Grid.Row="1"/>
         </Grid>
     </Border>
 </Window>

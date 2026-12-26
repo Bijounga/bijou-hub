@@ -153,7 +153,7 @@ public partial class MainWindow
     // What moves with the clock, only for what's showing: the open page, or just the task widget.
     private void MinutePassed()
     {
-        if (_shownDay != TodayKey && !DailyNotesBox.IsKeyboardFocusWithin && !_dailyGoals.Any(g => g.IsEditing)) NewDay();
+        if (_shownDay != TodayKey && !DailyNotesBox.IsKeyboardFocusWithin && _homeNotes?.TypingToday != true && !_dailyGoals.Any(g => g.IsEditing)) NewDay();
         RefreshDueChips();
         if (!IsVisible) return;
         RefreshNextUp();

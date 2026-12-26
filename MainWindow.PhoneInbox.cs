@@ -22,12 +22,14 @@ public partial class MainWindow
 
             // The notes editor holds its own copy: save it first, and reload it after.
             if (NotesPanel.Visibility == Visibility.Visible) SaveFreeformNotes();
+            _notesBook.Flush();
 
             var changed = PhoneInbox.TakeFrom(DataPaths.SyncDir, _projects, () => _projectStore.Save(_projects), AppendRichNote);
-            _notesWidget?.ReloadIfClean();
+            _notesBook.Reload();
             ShowPhoneTaskOrder();
             if (changed.Count == 0) return;
             if (_notesInEditor is { } open && changed.Contains(open)) ReloadNotes(open);
+            _notesBook.ProjectsChanged();
 
             _boardBuiltAt = DateTime.MinValue;
             if (IsSessionActive) RefreshSessionGoals();
