@@ -42,8 +42,8 @@ public static class ListReorderBehavior
             var top = Math.Clamp(_pointer(listBox).Y - grab, 0, Math.Max(0, last.Top + last.Height - dragged.Height));
             Motion.Hold(dragged.Box, top - dragged.Top);
 
-            var middle = top + dragged.Height / 2;
-            var now = rows.Where((r, i) => i != from && r.Top + r.Height / 2 < middle).Count();
+            // Past another's middle with its front edge, it has that one's place: a tall row gets to the ends as well.
+            var now = from - rows.Take(from).Count(r => top < r.Top + r.Height / 2) + rows.Skip(from + 1).Count(r => top + dragged.Height > r.Top + r.Height / 2);
             if (now == to) return;
             to = now;
             for (var i = 0; i < rows.Count; i++)

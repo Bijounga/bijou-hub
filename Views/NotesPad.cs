@@ -60,6 +60,7 @@ public sealed class NotesPad : Grid
 
         _strip.More.Click += (_, _) => Pick(_strip.More, null, _strip.Unseen.ToList(), key => Go(key));
         _strip.Add.Click += (_, _) => Pick(_strip.Add, "Name a topic, or find a project", null, Added);
+        _strip.Sorted += shown => _book.Sort(shown);
         _barGoes.Tick += (_, _) => HideBar();
         _book.Changed += ShowText;
         _book.TabsChanged += TabsChanged;
@@ -128,6 +129,16 @@ public sealed class NotesPad : Grid
         var tabs = _book.Tabs(_home);
         var at = tabs.FindIndex(t => t.Key == _on);
         Go(tabs[((at + by) % tabs.Count + tabs.Count) % tabs.Count].Key);
+    }
+
+    // Ctrl+Shift+PageUp and PageDown: the open tab, one place along.
+    private void Shift(int by)
+    {
+        var row = _book.Tabs(_home).Select(t => t.Key).Where(NotesBook.CanSort).ToList();
+        var at = row.IndexOf(_on);
+        if (at < 0 || at + by < 0 || at + by >= row.Count) return;
+        (row[at], row[at + by]) = (row[at + by], row[at]);
+        _book.Sort(row);
     }
 
     private void Added(string key)
@@ -213,6 +224,11 @@ public sealed class NotesPad : Grid
         else if (e.Key == Key.T && Keyboard.Modifiers == ModifierKeys.Control)
         {
             Pick(_strip.Add, "Name a topic, or find a project", null, Added);
+            e.Handled = true;
+        }
+        else if (e.Key is Key.PageUp or Key.PageDown && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            Shift(e.Key == Key.PageUp ? -1 : 1);
             e.Handled = true;
         }
         else if (e.Key == Key.Tab && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
@@ -827,7 +843,10 @@ public sealed class NotesPad : Grid
         private string _on = "";
         private double[] _widths = [];
         private int _told = -1;
+        private double[] _lefts = [];
+        private Dictionary<string, double>? _seen; // where they were on screen when a drag ended: they glide on from there
 
+        public event Action<List<string>>? Sorted; // the ones that can be, as they're in the row now
         public Button More { get; }
         public Button Add { get; }
         public IEnumerable<string> Unseen => _tabs.Where((_, i) => i < _widths.Length && _widths[i] == 0).Select(t => t.Key);
@@ -843,10 +862,106 @@ public sealed class NotesPad : Grid
             Add.ToolTip = "Add a note: on any topic, or a project's (Ctrl+T)";
             Children.Add(More);
             Children.Add(Add);
+
+            PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                _pressed = null;
+                if (_dragged != null || e.OriginalSource is not DependencyObject on) return;
+                _pressed = _tabs.Where(t => NotesBook.CanSort(t.Key) && t.Tab is not TextBox && t.Tab.IsAncestorOf(on)).Select(t => t.Key).FirstOrDefault();
+                _at = _pointer(this).X;
+            };
+            PreviewMouseMove += (_, _) =>
+            {
+                if (_dragged != null) Follow();
+                else if (_pressed != null && _held() && Math.Abs(_pointer(this).X - _at) >= 5) PickUp();
+            };
+            PreviewMouseLeftButtonUp += (_, e) =>
+            {
+                _pressed = null;
+                if (_dragged == null) return;
+                PutDown(land: true);
+                e.Handled = true;
+            };
+            LostMouseCapture += (_, _) => PutDown(land: false);
+        }
+
+        // ---------- Dragging a tab to another place ----------
+        // It follows the pointer, the others make room, and letting go puts it there. Esc puts it back.
+
+        // Where the pointer is, and whether its button is down. Checks put their own here.
+        private static Func<IInputElement, Point> _pointer = Mouse.GetPosition;
+        private static Func<bool> _held = () => Mouse.LeftButton == MouseButtonState.Pressed;
+        private static Func<UIElement, bool> _hold = strip => strip.CaptureMouse();
+
+        private string? _pressed;
+        private double _at, _grab;
+        private FrameworkElement? _dragged;
+        private int[] _row = []; // the tabs that can be sorted and are shown, by their place in _tabs
+        private int _from, _to;  // in _row
+        private Window? _window;
+
+        private void PickUp()
+        {
+            _row = Enumerable.Range(0, _tabs.Count).Where(i => NotesBook.CanSort(_tabs[i].Key) && i < _widths.Length && _widths[i] > 0).ToArray();
+            _from = _to = Array.FindIndex(_row, i => _tabs[i].Key == _pressed);
+            _pressed = null;
+            if (_from < 0 || _row.Length < 2 || !_hold(this)) return; // taken from the button under it, so it isn't a click any more
+            _dragged = _tabs[_row[_from]].Tab;
+            _grab = _at - _lefts[_row[_from]];
+            SetZIndex(_dragged, 1);
+            if (_dragged is Border look && _tabs[_row[_from]].Key != _on) Themed(look, Border.BackgroundProperty, "CardHoverBrush");
+            Cursor = Cursors.SizeWE;
+            _window = Window.GetWindow(this);
+            if (_window != null) _window.PreviewKeyDown += Escape;
+            Follow();
+        }
+
+        private void Follow()
+        {
+            var (mine, first, last) = (_row[_from], _row[0], _row[^1]);
+            var left = Math.Clamp(_pointer(this).X - _grab, _lefts[first], _lefts[last] + _widths[last] - _widths[mine]);
+            Motion.Hold(_dragged!, left - _lefts[mine], across: true);
+
+            // Past another's middle with its front edge, it has that one's place: a wide one gets to the ends as well.
+            double Middle(int i) => _lefts[i] + _widths[i] / 2;
+            var to = _from - _row[.._from].Count(i => left < Middle(i)) + _row[(_from + 1)..].Count(i => left + _widths[mine] > Middle(i));
+            if (to == _to) return;
+            _to = to;
+            for (var i = 0; i < _row.Length; i++)
+                if (i != _from) Motion.Glide(_tabs[_row[i]].Tab, (i > _from && i <= _to ? -1 : i < _from && i >= _to ? 1 : 0) * (_widths[mine] + Gap), across: true);
+        }
+
+        private void PutDown(bool land)
+        {
+            if (_dragged is not { } dragged) return;
+            _dragged = null;
+            if (_window != null) _window.PreviewKeyDown -= Escape;
+            _window = null;
+            ReleaseMouseCapture();
+            ClearValue(CursorProperty);
+            dragged.ClearValue(ZIndexProperty);
+            if (dragged is Border look && _tabs[_row[_from]].Key != _on) look.ClearValue(Border.BackgroundProperty);
+            _seen = _row.ToDictionary(i => _tabs[i].Key, i => _lefts[i] + Motion.Offset(_tabs[i].Tab).X);
+            foreach (var i in _row) Motion.Hold(_tabs[i].Tab, 0, across: true);
+            InvalidateArrange();
+            if (!land || _to == _from) return;
+            var now = _row.Select(i => _tabs[i].Key).ToList();
+            var key = now[_from];
+            now.RemoveAt(_from);
+            now.Insert(_to, key);
+            Sorted?.Invoke(now);
+        }
+
+        private void Escape(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape) return;
+            PutDown(land: false);
+            e.Handled = true;
         }
 
         public void Show(List<(string, FrameworkElement)> tabs, string on)
         {
+            PutDown(land: false); // the row's another one now
             var had = _tabs.Select(t => t.Key).ToHashSet();
             foreach (var (_, old) in _tabs) Children.Remove(old);
             (_tabs, _on) = (tabs, on);
@@ -911,11 +1026,16 @@ public sealed class NotesPad : Grid
         protected override Size ArrangeOverride(Size room)
         {
             var x = 0.0;
+            var seen = _seen;
+            _seen = null;
+            _lefts = new double[_tabs.Count];
             for (var i = 0; i < _tabs.Count; i++)
             {
                 var tab = _tabs[i].Tab;
+                _lefts[i] = x;
                 tab.Visibility = _widths[i] > 0 ? Visibility.Visible : Visibility.Hidden;
                 tab.Arrange(new Rect(x, 0, _widths[i], room.Height));
+                if (seen != null && _widths[i] > 0 && seen.TryGetValue(_tabs[i].Key, out var was)) Motion.SlideFrom(tab, was - x, 0);
                 if (_widths[i] > 0) x += _widths[i] + Gap;
             }
             var unseen = Unseen.Count();

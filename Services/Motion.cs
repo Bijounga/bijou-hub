@@ -78,18 +78,19 @@ public static class Motion
     }
 
     // Drawn this far down from its place, until told otherwise: at once, or by gliding there.
-    public static void Hold(FrameworkElement element, double y)
+    public static void Hold(FrameworkElement element, double at, bool across = false)
     {
         if (Shift(element) is not { } shift) return;
-        shift.BeginAnimation(TranslateTransform.YProperty, null);
-        shift.Y = y;
+        var way = across ? TranslateTransform.XProperty : TranslateTransform.YProperty;
+        shift.BeginAnimation(way, null);
+        shift.SetValue(way, at);
     }
 
-    public static void Glide(FrameworkElement element, double y, int ms = Short)
+    public static void Glide(FrameworkElement element, double to, int ms = Short, bool across = false)
     {
         if (Shift(element) is not { } shift) return;
-        if (On) shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(y, TimeSpan.FromMilliseconds(ms)) { EasingFunction = Out });
-        else Hold(element, y);
+        if (On) shift.BeginAnimation(across ? TranslateTransform.XProperty : TranslateTransform.YProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = Out });
+        else Hold(element, to, across);
     }
 
     // An arrow leaning the way it goes.

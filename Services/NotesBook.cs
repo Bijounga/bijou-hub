@@ -41,6 +41,7 @@ public sealed class NotesBook
     private readonly List<string> _tabs;
     private List<string> _topics;
     private string? _live;
+    private string? _liveAfter; // the tab the session's own was put behind ("" for in front); behind General until then
     private string _shown = ""; // the tabs as they were last told about
 
     // How the book reads and changes the settings.
@@ -72,10 +73,37 @@ public sealed class NotesBook
     {
         var tabs = new List<NoteTab> { new(All, "All", null, false, false) };
         if (home) tabs.Add(new(Today, "Today", null, false, false));
-        tabs.Add(new(General, "General", null, false, false));
-        if (_live != null && !_tabs.Contains(_live) && Describe(_live) is { } session) tabs.Add(session);
-        tabs.AddRange(_tabs.Select(Describe).OfType<NoteTab>());
+        tabs.AddRange(Row().Select(Describe).OfType<NoteTab>());
         return tabs;
+    }
+
+    // The ones that can be sorted, in their order. General is first until it's been put somewhere.
+    private List<string> Row()
+    {
+        List<string> row = _tabs.Contains(General) ? [.. _tabs] : [General, .. _tabs];
+        if (_live == null || row.Contains(_live)) return row;
+        var after = _liveAfter == null ? -1 : row.IndexOf(_liveAfter);
+        row.Insert(_liveAfter == "" ? 0 : (after >= 0 ? after : row.IndexOf(General)) + 1, _live);
+        return row;
+    }
+
+    public static bool CanSort(string key) => key is not (All or Today);
+
+    // The row as it was just put. Tabs there was no room to show go behind the ones that were.
+    public void Sort(IReadOnlyList<string> shown)
+    {
+        var row = Row();
+        var now = shown.Where(row.Contains).Concat(row.Except(shown)).ToList();
+        if (now.SequenceEqual(row)) return;
+        if (_live != null && !_tabs.Contains(_live))
+        {
+            var at = now.IndexOf(_live);
+            _liveAfter = at == 0 ? "" : now[at - 1];
+            now.RemoveAt(at);
+        }
+        _tabs.Clear();
+        _tabs.AddRange(now);
+        KeepTabs();
     }
 
     // Everything with something in it, for seeing all of it at once: what's in the row first.
